@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@theme {
+  /* Owner-selected MarketNest Palette */
+  --color-palladian: #EEE9DF;
+  --color-oatmeal: #C9C1B1;
+  --color-blue-fantastic: #2C3B4D;
+  --color-burning-flame: #FFB162;
+  --color-burning-flame-hover: #F2A04E;
+  --color-truffle-trouble: #A35139;
+  --color-truffle-hover: #8C442F;
+  --color-abyssal: #1B2632;
+  --color-warm-surface: #E5DED0;
+  --color-slate-muted: #4A5663;
+
+  /* Global semantic tokens mapped to the exact owner palette (applies across all views, modals, drawers, vendor directory) */
+  --color-forest: #2C3B4D;
+  --color-forest-deep: #1B2632;
+  --color-forest-soft: #A35139;
+  --color-lime-fresh: #FFB162;
+  --color-lime-hover: #F2A04E;
+  --color-amber-brand: #FFB162;
+  --color-amber-deep: #A35139;
+  --color-amber-warm: #FFB162;
+  --color-amber-soft: #F7EFE2;
+  --color-cream: #EEE9DF;
+  --color-tomato: #A35139;
+  --color-harvest: #FFB162;
+  --color-canvas: #EEE9DF;
+  --color-surface: #E5DED0;
+  --color-surface-alt: #C9C1B1;
+  --color-ink: #1B2632;
+  --color-ink-muted: #4A5663;
+  --color-hairline: #C9C1B1;
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    color: var(--color-abyssal);
+    background-color: var(--color-palladian);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #FFB162;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth physical motion utilities */
+@keyframes gg-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.gg-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: gg-marquee 42s linear infinite;
+  will-change: transform;
+}
+
+.gg-marquee-container:hover .gg-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes gg-hero-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.gg-hero-stagger {
+  opacity: 0;
+  animation: gg-hero-rise 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.gg-reveal {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition: opacity 0.78s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.gg-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.gg-card-elevate {
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease;
+}
+
+.gg-card-elevate:hover {
+  transform: translate3d(0, -4px, 0);
+  box-shadow: 0 22px 44px -18px rgba(27, 38, 50, 0.22), 0 6px 14px -4px rgba(163, 81, 57, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .gg-marquee-track {
+    animation: none !important;
+  }
+  .gg-hero-stagger,
+  .gg-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
