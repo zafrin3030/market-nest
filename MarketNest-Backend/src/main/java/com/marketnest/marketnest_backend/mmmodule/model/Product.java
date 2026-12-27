@@ -3,44 +3,38 @@ package com.marketnest.marketnest_backend.mmmodule.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "products", uniqueConstraints = @UniqueConstraint(columnNames = {"business_id", "slug"}))
+@Table(name = "products")
 @Getter
 @Setter
 public class Product {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "brand_id")
-    private Long brandId;
-
     @Column(nullable = false, length = 255)
     private String name;
 
-    @Column(length = 64)
+    @Column(unique = true, length = 64)
     private String slug;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "unit_of_measure_id")
-    private Long unitOfMeasureId;
-
     @Column(nullable = false, length = 64)
     private String status = "ACTIVE";
 
     @Column(name = "is_visible", nullable = false)
-    private Boolean isVisible = true;
+    private Boolean visible = true;
 
-    @Column(name = "product_type_id")
-    private Long productTypeId;
+    @Column(name = "inventory_tracking_mode", length = 255)
+    private String inventoryTrackingMode;
 
-    @Column(name = "tax_class_id")
-    private Long taxClassId;
+    @Column(name = "compliance_status", length = 255)
+    private String complianceStatus;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -50,9 +44,6 @@ public class Product {
 
     @Version
     private Integer version;
-
-    @Column(name = "deleted_at")
-    private LocalDateTime deletedAt;
 
     @PrePersist
     void onCreate() {

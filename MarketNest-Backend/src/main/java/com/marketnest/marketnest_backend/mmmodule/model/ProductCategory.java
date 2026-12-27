@@ -3,6 +3,7 @@ package com.marketnest.marketnest_backend.mmmodule.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -10,7 +11,6 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 public class ProductCategory {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,7 +25,7 @@ public class ProductCategory {
     private Integer sortOrder = 0;
 
     @Column(name = "is_active", nullable = false)
-    private Boolean isActive = true;
+    private Boolean active = true;
 
     @Column(name = "image_url", length = 255)
     private String imageUrl;
