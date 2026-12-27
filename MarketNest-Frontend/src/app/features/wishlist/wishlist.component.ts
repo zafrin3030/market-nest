@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import type { Business, Product } from '../../core/models/domain';
+import type { Product } from '../../core/models/domain';
 import { LangService } from '../../core/services/lang.service';
 import { MarketStateService } from '../../core/services/market-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -47,10 +47,9 @@ import { ProductCardComponent } from '../../shared/components/product-card/produ
         </div>
       } @else {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          @for (product of items; track product.id) {
+          @for (product of items; track product.slug) {
             <app-product-card
               [product]="product"
-              [business]="bizMap().get(product.businessId)"
               [wished]="true"
               (toggleWish)="stateSvc.toggleWish($event)"
               (openDetail)="stateSvc.detailProduct.set($event)"
@@ -66,20 +65,12 @@ export class WishlistComponent {
   readonly stateSvc = inject(MarketStateService);
   readonly langSvc = inject(LangService);
 
-  readonly bizMap = computed(() => {
-    const mapById = new Map<string, Business>();
-    for (const b of this.stateSvc.state().businesses) {
-      mapById.set(b.id, b);
-    }
-    return mapById;
-  });
-
   readonly saved = computed(() => {
     const st = this.stateSvc.state();
-    return st.products.filter((p) => st.wishlist.includes(p.id));
+    return this.stateSvc.visibleProducts().filter((p) => st.wishlist.includes(p.slug));
   });
 
-  onQuickAdd(ev: { product: Product; variantId: string }): void {
-    this.stateSvc.addToCart(ev.product, ev.variantId);
+  onQuickAdd(product: Product): void {
+    this.stateSvc.addToCart(product, 1);
   }
 }

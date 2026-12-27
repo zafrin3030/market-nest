@@ -1,9 +1,8 @@
 import { Component, inject } from '@angular/core';
-import type { CategoryId } from '../../core/models/domain';
+import type { ProductCategoryDto } from '../../core/models/domain';
 import { LangService } from '../../core/services/lang.service';
 import { MarketStateService } from '../../core/services/market-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { CATEGORY_CARDS } from '../storefront/storefront.component';
 
 @Component({
   selector: 'app-categories-page',
@@ -12,6 +11,8 @@ import { CATEGORY_CARDS } from '../storefront/storefront.component';
   template: `
     @let t = langSvc.t();
     @let cp = t.categoriesPage;
+    @let cats = stateSvc.categories();
+    @let status = stateSvc.categoriesStatus();
 
     <main class="bg-palladian text-abyssal min-h-[70vh]">
       <!-- Page Hero Banner -->
@@ -50,33 +51,72 @@ import { CATEGORY_CARDS } from '../storefront/storefront.component';
 
       <!-- Full Categories Grid -->
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          @for (cat of categoryCards; track cat.id) {
+        @if (status === 'loading' || status === 'idle') {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            @for (s of [0, 1, 2, 3, 4, 5, 6, 7]; track s) {
+              <div class="rounded-2xl border border-oatmeal/70 bg-warm-surface aspect-[4/3] animate-pulse"></div>
+            }
+          </div>
+        } @else if (status === 'error') {
+          <div class="rounded-2xl border border-oatmeal bg-white p-10 text-center space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
+              <app-icon name="alert-circle" iconClass="w-5 h-5" />
+            </div>
+            <h2 class="font-display font-bold text-xl text-blue-fantastic">
+              {{ t.states.errorCategoriesTitle }}
+            </h2>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">{{ t.states.errorDesc }}</p>
             <button
               type="button"
-              (click)="openCategory(cat.targetCategory)"
-              class="gg-card-elevate group relative rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 aspect-[4/3]"
+              (click)="stateSvc.loadCategories()"
+              class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-burning-flame hover:bg-burning-flame-hover text-abyssal text-xs font-bold transition-colors"
             >
-              <img
-                [src]="cat.image"
-                [alt]="t.catLabels[cat.id].label"
-                referrerpolicy="no-referrer"
-                class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-              />
-              <div
-                class="absolute inset-0"
-                style="background: linear-gradient(180deg, rgba(27,38,50,0.06) 22%, rgba(27,38,50,0.88) 100%)"
-              ></div>
-              <div class="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-2 text-palladian">
-                <div>
-                  <h2 class="font-display font-bold text-xl leading-tight">{{ t.catLabels[cat.id].label }}</h2>
-                  <p class="text-xs text-palladian/80 mt-1 line-clamp-2">{{ t.catLabels[cat.id].subtitle }}</p>
-                </div>
-                <app-icon name="arrow-up-right" iconClass="w-4 h-4 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </div>
+              <span>{{ t.states.retry }}</span>
             </button>
-          }
-        </div>
+          </div>
+        } @else if (cats.length === 0) {
+          <div class="rounded-2xl border border-oatmeal bg-white p-10 text-center space-y-2">
+            <h2 class="font-display font-bold text-xl text-blue-fantastic">
+              {{ t.states.emptyCategoriesTitle }}
+            </h2>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">
+              {{ t.states.emptyCategoriesDesc }}
+            </p>
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            @for (cat of cats; track cat.slug) {
+              @if (cat.active !== false) {
+                <button
+                  type="button"
+                  (click)="openCategory(cat)"
+                  class="gg-card-elevate group relative rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 aspect-[4/3]"
+                >
+                  @if (cat.imageUrl) {
+                    <img
+                      [src]="cat.imageUrl"
+                      [alt]="cat.name"
+                      referrerpolicy="no-referrer"
+                      class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    />
+                  }
+                  <div
+                    class="absolute inset-0"
+                    style="background: linear-gradient(180deg, rgba(27,38,50,0.06) 22%, rgba(27,38,50,0.88) 100%)"
+                  ></div>
+                  <div class="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-2 text-palladian">
+                    <div>
+                      <h2 class="font-display font-bold text-xl leading-tight">
+                        {{ cat.name }}
+                      </h2>
+                    </div>
+                    <app-icon name="arrow-up-right" iconClass="w-4 h-4 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </div>
+                </button>
+              }
+            }
+          </div>
+        }
 
         <!-- Bottom Navigation Strip -->
         <div class="mt-14 pt-10 border-t border-oatmeal flex flex-col sm:flex-row sm:items-center justify-between gap-6">
@@ -109,10 +149,8 @@ import { CATEGORY_CARDS } from '../storefront/storefront.component';
 export class CategoriesPageComponent {
   readonly langSvc = inject(LangService);
   readonly stateSvc = inject(MarketStateService);
-  readonly categoryCards = CATEGORY_CARDS;
 
-  openCategory(target: CategoryId): void {
-    if (target === 'all') this.stateSvc.navigate('shop');
-    else this.stateSvc.selectCategoryAndOpenShop(target);
+  openCategory(cat: ProductCategoryDto): void {
+    this.stateSvc.selectCategoryAndOpenShop(cat.slug);
   }
 }

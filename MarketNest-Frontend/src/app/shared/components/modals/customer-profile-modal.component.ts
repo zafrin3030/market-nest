@@ -21,33 +21,6 @@ interface ActiveSessionRow {
   icon: 'mobile' | 'desktop';
 }
 
-const INITIAL_SESSIONS: ActiveSessionRow[] = [
-  {
-    id: 'ses_android',
-    deviceKey: 'android',
-    location: 'Dhaka, Bangladesh',
-    lastActiveKey: 'activeNow',
-    current: true,
-    icon: 'mobile',
-  },
-  {
-    id: 'ses_windows',
-    deviceKey: 'windows',
-    location: 'Dhaka, Bangladesh',
-    lastActiveKey: 'twoHoursAgo',
-    current: false,
-    icon: 'desktop',
-  },
-  {
-    id: 'ses_iphone',
-    deviceKey: 'iphone',
-    location: 'Banani, Dhaka',
-    lastActiveKey: 'yesterday',
-    current: false,
-    icon: 'mobile',
-  },
-];
-
 @Component({
   selector: 'app-customer-profile-modal',
   standalone: true,
@@ -494,37 +467,47 @@ const INITIAL_SESSIONS: ActiveSessionRow[] = [
                       }
                     </div>
 
-                    <div class="divide-y divide-hairline bg-white rounded-xl border border-hairline">
-                      @for (s of sessions(); track s.id) {
-                        @let deviceLabel = pr.sessions[s.deviceKey];
-                        @let activeLabel = pr.sessions[s.lastActiveKey];
-                        <div class="px-3.5 py-3 flex items-center justify-between gap-3">
-                          <div class="flex items-start gap-2.5 min-w-0">
-                            <app-icon
-                              [name]="s.icon === 'mobile' ? 'smartphone' : 'monitor'"
-                              [iconClass]="'w-4 h-4 shrink-0 mt-0.5 ' + (s.icon === 'mobile' ? 'text-forest' : 'text-ink-muted')"
-                            />
-                            <div class="min-w-0">
-                              <p class="font-semibold text-ink truncate">{{ deviceLabel }}</p>
-                              <p class="text-[11px] text-ink-muted">{{ langSvc.locArea(s.location) }} · {{ activeLabel }}</p>
+                    @if (sessions().length === 0) {
+                      <div class="bg-white rounded-xl border border-hairline px-4 py-6 text-center text-xs text-ink-muted">
+                        {{
+                          langSvc.lang() === 'bn'
+                            ? 'এখনো কোনো সক্রিয় সেশন নেই।'
+                            : 'No active sessions yet.'
+                        }}
+                      </div>
+                    } @else {
+                      <div class="divide-y divide-hairline bg-white rounded-xl border border-hairline">
+                        @for (s of sessions(); track s.id) {
+                          @let deviceLabel = pr.sessions[s.deviceKey];
+                          @let activeLabel = pr.sessions[s.lastActiveKey];
+                          <div class="px-3.5 py-3 flex items-center justify-between gap-3">
+                            <div class="flex items-start gap-2.5 min-w-0">
+                              <app-icon
+                                [name]="s.icon === 'mobile' ? 'smartphone' : 'monitor'"
+                                [iconClass]="'w-4 h-4 shrink-0 mt-0.5 ' + (s.icon === 'mobile' ? 'text-forest' : 'text-ink-muted')"
+                              />
+                              <div class="min-w-0">
+                                <p class="font-semibold text-ink truncate">{{ deviceLabel }}</p>
+                                <p class="text-[11px] text-ink-muted">{{ langSvc.locArea(s.location) }} · {{ activeLabel }}</p>
+                              </div>
                             </div>
+                            @if (s.current) {
+                              <span class="px-2.5 py-0.5 rounded-full bg-lime-fresh/40 text-forest-deep text-[10px] font-bold shrink-0">
+                                {{ pr.current }}
+                              </span>
+                            } @else {
+                              <button
+                                type="button"
+                                (click)="revokeSession(s.id, deviceLabel)"
+                                class="px-2.5 py-1 rounded-full border border-hairline hover:border-tomato hover:text-tomato text-[11px] font-semibold text-ink shrink-0 transition-colors"
+                              >
+                                {{ pr.revoke }}
+                              </button>
+                            }
                           </div>
-                          @if (s.current) {
-                            <span class="px-2.5 py-0.5 rounded-full bg-lime-fresh/40 text-forest-deep text-[10px] font-bold shrink-0">
-                              {{ pr.current }}
-                            </span>
-                          } @else {
-                            <button
-                              type="button"
-                              (click)="revokeSession(s.id, deviceLabel)"
-                              class="px-2.5 py-1 rounded-full border border-hairline hover:border-tomato hover:text-tomato text-[11px] font-semibold text-ink shrink-0 transition-colors"
-                            >
-                              {{ pr.revoke }}
-                            </button>
-                          }
-                        </div>
-                      }
-                    </div>
+                        }
+                      </div>
+                    }
                   </div>
 
                   <div class="p-4 rounded-2xl bg-surface border border-hairline space-y-3.5">
@@ -607,7 +590,7 @@ export class CustomerProfileModalComponent {
   readonly savedNotice = signal(false);
   readonly showAddrForm = signal(false);
   readonly editingId = signal<string | undefined>(undefined);
-  readonly sessions = signal<ActiveSessionRow[]>(INITIAL_SESSIONS);
+  readonly sessions = signal<ActiveSessionRow[]>([]);
   readonly twoFactorEnabled = signal(false);
   readonly loginAlertsEnabled = signal(true);
   readonly sessionTimeout = signal('30m');
@@ -621,7 +604,7 @@ export class CustomerProfileModalComponent {
 
   readonly addrForm = this.fb.nonNullable.group({
     label: ['Home', Validators.required],
-    areaId: [this.stateSvc.areas[0]?.id || 'area_dhanmondi', Validators.required],
+    areaId: [this.stateSvc.areas[0]?.id || '', Validators.required],
     streetAddress: ['', Validators.required],
     isDefault: [false],
   });
@@ -681,7 +664,7 @@ export class CustomerProfileModalComponent {
     this.editingId.set(undefined);
     this.addrForm.reset({
       label: 'Home',
-      areaId: this.stateSvc.areas[0]?.id || 'area_dhanmondi',
+      areaId: this.stateSvc.areas[0]?.id || '',
       streetAddress: '',
       isDefault,
     });

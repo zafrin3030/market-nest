@@ -8,23 +8,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import type { CategoryId, Product } from '../../core/models/domain';
-import {
-  CAT_BAKERY_IMAGE,
-  MN_CAT_BEAUTY,
-  MN_CAT_BOOKS,
-  MN_CAT_FASHION,
-  MN_CAT_HOME_LIVING,
-  MN_CAT_PHARMACY,
-  MN_CAT_SPORTS,
-  REAL_APPLES_IMAGE,
-  REAL_BASKET_IMAGE,
-  REAL_CHICKEN_IMAGE,
-  REAL_GADGETS_IMAGE,
-  REAL_MILK_BUTTER_IMAGE,
-  REAL_SALMON_IMAGE,
-  STRAWBERRY_IMAGE,
-} from '../../core/data/seed';
+import type { BusinessDto, ProductCategoryDto } from '../../core/models/domain';
+import { HERO_MEDIA } from '../../core/constants/media-assets';
 import { COPY } from '../../core/i18n/i18n';
 import { LangService } from '../../core/services/lang.service';
 import { MarketStateService } from '../../core/services/market-state.service';
@@ -32,54 +17,17 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 
 export type CatKey = keyof typeof COPY.en.catLabels;
 
-export const CATEGORY_CARDS: { id: CatKey; image: string; targetCategory: CategoryId }[] = [
-  { id: 'electronics', image: REAL_GADGETS_IMAGE, targetCategory: 'services' },
-  { id: 'fashion', image: MN_CAT_FASHION, targetCategory: 'all' },
-  { id: 'grocery', image: REAL_BASKET_IMAGE, targetCategory: 'vegetables' },
-  { id: 'home-living', image: MN_CAT_HOME_LIVING, targetCategory: 'all' },
-  { id: 'beauty', image: MN_CAT_BEAUTY, targetCategory: 'all' },
-  { id: 'pharmacy', image: MN_CAT_PHARMACY, targetCategory: 'all' },
-  { id: 'sports', image: MN_CAT_SPORTS, targetCategory: 'all' },
-  { id: 'books', image: MN_CAT_BOOKS, targetCategory: 'all' },
-];
-
+/** Decorative hero collage tiles ONLY — not shop/product/category database records. */
 const HERO_COLLAGE_LEFT: { key: CatKey; image: string; aspect: string }[] = [
-  { key: 'electronics', image: REAL_GADGETS_IMAGE, aspect: 'aspect-[4/3]' },
-  { key: 'home-living', image: MN_CAT_HOME_LIVING, aspect: 'aspect-[4/5]' },
-  { key: 'books', image: MN_CAT_BOOKS, aspect: 'aspect-[4/3]' },
+  { key: 'electronics', image: HERO_MEDIA.electronics, aspect: 'aspect-[4/3]' },
+  { key: 'home-living', image: HERO_MEDIA.homeLiving, aspect: 'aspect-[4/5]' },
+  { key: 'books', image: HERO_MEDIA.books, aspect: 'aspect-[4/3]' },
 ];
 
 const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
-  { key: 'fashion', image: MN_CAT_FASHION, aspect: 'aspect-[4/5]' },
-  { key: 'beauty', image: MN_CAT_BEAUTY, aspect: 'aspect-[4/3]' },
-  { key: 'sports', image: MN_CAT_SPORTS, aspect: 'aspect-[4/3]' },
-];
-
-interface PromotedShopShowcase {
-  id: string;
-  name: string;
-  categoryKey: CatKey;
-  image: string;
-  rating: number;
-  branches: number;
-}
-
-const PROMOTED_SHOPS: PromotedShopShowcase[] = [
-  { id: 'promo_voltcore', name: 'VoltCore Electronics', categoryKey: 'electronics', image: REAL_GADGETS_IMAGE, rating: 4.9, branches: 3 },
-  { id: 'promo_loomform', name: 'Loom & Form Atelier', categoryKey: 'fashion', image: MN_CAT_FASHION, rating: 4.8, branches: 2 },
-  { id: 'promo_greenbasket', name: 'GreenBasket Agro', categoryKey: 'grocery', image: REAL_BASKET_IMAGE, rating: 4.9, branches: 2 },
-  { id: 'promo_korahome', name: 'Kora Home Studio', categoryKey: 'home-living', image: MN_CAT_HOME_LIVING, rating: 4.8, branches: 2 },
-];
-
-const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: string }[] = [
-  { id: 'prod_mealplan', photo: REAL_GADGETS_IMAGE, soldLabel: '1,420', soldBn: '১,৪২০' },
-  { id: 'prod_avocado', photo: REAL_BASKET_IMAGE, soldLabel: '1,180', soldBn: '১,১৮০' },
-  { id: 'prod_chicken', photo: REAL_CHICKEN_IMAGE, soldLabel: '1,090', soldBn: '১,০৯০' },
-  { id: 'prod_strawberries', photo: STRAWBERRY_IMAGE, soldLabel: '980', soldBn: '৯৮০' },
-  { id: 'prod_butter', photo: REAL_MILK_BUTTER_IMAGE, soldLabel: '920', soldBn: '৯২০' },
-  { id: 'prod_apples', photo: REAL_APPLES_IMAGE, soldLabel: '860', soldBn: '৮৬০' },
-  { id: 'prod_salmon', photo: REAL_SALMON_IMAGE, soldLabel: '740', soldBn: '৭৪০' },
-  { id: 'prod_bread', photo: CAT_BAKERY_IMAGE, soldLabel: '670', soldBn: '৬৭০' },
+  { key: 'fashion', image: HERO_MEDIA.fashion, aspect: 'aspect-[4/5]' },
+  { key: 'beauty', image: HERO_MEDIA.beauty, aspect: 'aspect-[4/3]' },
+  { key: 'sports', image: HERO_MEDIA.sports, aspect: 'aspect-[4/3]' },
 ];
 
 @Component({
@@ -90,7 +38,12 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
     @let t = langSvc.t();
     @let lang = langSvc.lang();
     @let activeVoice = getActiveVoice(t);
-    @let bestSellers = bestSellingProducts();
+    @let promoted = stateSvc.promotedBusinesses();
+    @let bizStatus = stateSvc.businessesStatus();
+    @let cats = stateSvc.categories();
+    @let catStatus = stateSvc.categoriesStatus();
+    @let bestSellers = stateSvc.bestSellingProducts();
+    @let prodStatus = stateSvc.productsStatus();
 
     <main #pageRef class="bg-palladian text-abyssal overflow-x-clip">
       <!-- 1. Hero Section -->
@@ -133,7 +86,7 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
 
               <button
                 type="button"
-                (click)="scrollToCategories()"
+                (click)="stateSvc.navigate('categories')"
                 class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full border border-oatmeal/40 hover:border-burning-flame hover:text-burning-flame text-palladian font-medium text-sm transition-all duration-300 whitespace-nowrap shrink-0"
               >
                 <span>{{ t.hero.secondaryCta }}</span>
@@ -149,7 +102,7 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
             </div>
           </div>
 
-          <!-- Right Multi-Category Realistic Photography Collage -->
+          <!-- Right Decorative Multi-Category Photography Collage -->
           <div class="lg:col-span-6 relative h-[390px] sm:h-[470px] lg:h-[660px] overflow-hidden rounded-2xl lg:rounded-none">
             <div class="hidden lg:block absolute inset-x-0 top-0 h-20 z-20 pointer-events-none" style="background: linear-gradient(180deg, #1B2632 0%, rgba(27,38,50,0) 100%)"></div>
             <div class="hidden lg:block absolute inset-x-0 bottom-0 h-20 z-20 pointer-events-none" style="background: linear-gradient(0deg, #1B2632 0%, rgba(27,38,50,0) 100%)"></div>
@@ -159,7 +112,7 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
                 @for (tile of heroLeft; track tile.key) {
                   <button
                     type="button"
-                    (click)="stateSvc.navigate('shop')"
+                    (click)="stateSvc.navigate('categories')"
                     [class]="'group relative w-full ' + tile.aspect + ' rounded-2xl overflow-hidden border border-oatmeal/20 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.65)] block text-left'"
                   >
                     <img
@@ -180,7 +133,7 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
                 @for (tile of heroRight; track tile.key) {
                   <button
                     type="button"
-                    (click)="stateSvc.navigate('shop')"
+                    (click)="stateSvc.navigate('categories')"
                     [class]="'group relative w-full ' + tile.aspect + ' rounded-2xl overflow-hidden border border-oatmeal/20 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.65)] block text-left'"
                   >
                     <img
@@ -236,56 +189,112 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          @for (shop of promotedShops; track shop.id; let idx = $index) {
-            @let trShop = langSvc.locBiz(shop.id, { name: shop.name });
+        @if (bizStatus === 'loading' || bizStatus === 'idle') {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            @for (s of [0, 1, 2, 3]; track s) {
+              <div class="rounded-2xl border border-oatmeal bg-white overflow-hidden animate-pulse">
+                <div class="aspect-[4/3] bg-warm-surface"></div>
+                <div class="p-5 space-y-2.5">
+                  <div class="h-3 w-20 rounded bg-warm-surface"></div>
+                  <div class="h-5 w-3/4 rounded bg-warm-surface"></div>
+                  <div class="h-3 w-1/2 rounded bg-warm-surface"></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (bizStatus === 'error') {
+          <div class="rounded-2xl border border-oatmeal bg-white p-8 sm:p-10 text-center space-y-3">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
+              <app-icon name="alert-circle" iconClass="w-5 h-5" />
+            </div>
+            <h3 class="font-display font-bold text-lg text-blue-fantastic">
+              {{ t.states.errorShopsTitle }}
+            </h3>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">{{ t.states.errorDesc }}</p>
             <button
               type="button"
-              (click)="stateSvc.navigate('vendors')"
-              [style.transition-delay]="idx * 55 + 'ms'"
-              class="gg-reveal gg-card-elevate group bg-white border border-oatmeal hover:border-burning-flame rounded-2xl overflow-hidden text-left flex flex-col"
+              (click)="stateSvc.loadBusinesses()"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-burning-flame hover:bg-burning-flame-hover text-abyssal text-xs font-bold transition-colors"
             >
-              <div class="relative aspect-[4/3] bg-warm-surface overflow-hidden">
-                <img
-                  [src]="shop.image"
-                  [alt]="trShop.name"
-                  referrerpolicy="no-referrer"
-                  class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                />
-                <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(180deg, rgba(27,38,50,0.22) 0%, rgba(27,38,50,0) 40%)"></div>
-                <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-burning-flame text-abyssal text-[11px] font-bold tracking-wide shadow-sm">
-                  {{ t.promoted.badge }}
-                </span>
-              </div>
-
-              <div class="p-4 sm:p-5 flex flex-col flex-1 justify-between gap-3">
-                <div>
-                  <div class="flex items-center justify-between gap-2 text-[11px] text-slate-muted mb-1">
-                    <span class="font-medium text-truffle-trouble truncate">{{ t.catLabels[shop.categoryKey].label }}</span>
-                    <span class="inline-flex items-center gap-1 shrink-0 tabular-nums text-abyssal font-semibold">
-                      <app-icon name="star" iconClass="w-3 h-3 text-burning-flame" [filled]="true" />
-                      {{ langSvc.fmtNum(shop.rating.toFixed(1)) }}
-                    </span>
-                  </div>
-                  <h3 class="font-display font-bold text-base sm:text-lg text-blue-fantastic group-hover:text-truffle-trouble transition-colors line-clamp-1">
-                    {{ trShop.name }}
-                  </h3>
-                  <p class="text-xs text-slate-muted mt-0.5 tabular-nums">
-                    {{ langSvc.fmtNum(shop.branches) }} {{ shop.branches === 1 ? t.promoted.branch : t.promoted.branches }}
-                  </p>
-                </div>
-
-                <div class="pt-3 border-t border-oatmeal/70 flex items-center justify-between text-xs font-semibold text-blue-fantastic group-hover:text-truffle-trouble transition-colors">
-                  <span>{{ t.promoted.visit }}</span>
-                  <app-icon name="arrow-up-right" iconClass="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </div>
-              </div>
+              <span>{{ t.states.retry }}</span>
             </button>
-          }
-        </div>
+          </div>
+        } @else if (promoted.length === 0) {
+          <div class="rounded-2xl border border-oatmeal bg-white p-8 sm:p-10 text-center space-y-2">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-blue-fantastic flex items-center justify-center">
+              <app-icon name="store" iconClass="w-5 h-5" />
+            </div>
+            <h3 class="font-display font-bold text-lg text-blue-fantastic">
+              {{ t.states.emptyShopsTitle }}
+            </h3>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">
+              {{ t.states.emptyShopsDesc }}
+            </p>
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            @for (shop of promoted; track shop.name; let idx = $index) {
+              <button
+                type="button"
+                (click)="openBusiness(shop)"
+                [style.transition-delay]="idx * 55 + 'ms'"
+                class="gg-reveal gg-card-elevate group bg-white border border-oatmeal hover:border-burning-flame rounded-2xl overflow-hidden text-left flex flex-col"
+              >
+                <div class="relative aspect-[4/3] bg-warm-surface overflow-hidden flex items-center justify-center">
+                  @if (shop.logoUrl) {
+                    <img
+                      [src]="shop.logoUrl"
+                      [alt]="shop.name"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    />
+                  } @else {
+                    <div class="w-14 h-14 rounded-2xl bg-blue-fantastic/10 text-blue-fantastic flex items-center justify-center font-display font-bold text-xl">
+                      {{ shop.name ? shop.name.charAt(0).toUpperCase() : '' }}
+                    </div>
+                  }
+                  <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(180deg, rgba(27,38,50,0.18) 0%, rgba(27,38,50,0) 40%)"></div>
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-burning-flame text-abyssal text-[11px] font-bold tracking-wide shadow-sm">
+                    {{ t.promoted.badge }}
+                  </span>
+                </div>
+
+                <div class="p-4 sm:p-5 flex flex-col flex-1 justify-between gap-3">
+                  <div>
+                    @if (shop.businessStatus || shop.approvalStatus || shop.currencyCode) {
+                      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-muted mb-1">
+                        @if (shop.businessStatus || shop.approvalStatus) {
+                          <span class="font-medium text-truffle-trouble truncate">
+                            {{ langSvc.locStatus(shop.businessStatus || shop.approvalStatus || '') }}
+                          </span>
+                        }
+                        @if (shop.currencyCode) {
+                          <span class="shrink-0 font-semibold text-abyssal">{{ shop.currencyCode }}</span>
+                        }
+                      </div>
+                    }
+                    <h3 class="font-display font-bold text-base sm:text-lg text-blue-fantastic group-hover:text-truffle-trouble transition-colors line-clamp-1">
+                      {{ shop.name }}
+                    </h3>
+                    @if (shop.description) {
+                      <p class="text-xs text-slate-muted mt-1 line-clamp-2">
+                        {{ shop.description }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="pt-3 border-t border-oatmeal/70 flex items-center justify-between text-xs font-semibold text-blue-fantastic group-hover:text-truffle-trouble transition-colors">
+                    <span>{{ t.promoted.visit }}</span>
+                    <app-icon name="arrow-up-right" iconClass="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </div>
+                </div>
+              </button>
+            }
+          </div>
+        }
       </section>
 
-      <!-- 3. Categories Section -->
+      <!-- 3. CATEGORIES SECTION -->
       <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28 scroll-mt-20">
         <div class="gg-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
@@ -298,7 +307,7 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
           </div>
           <button
             type="button"
-            (click)="stateSvc.navigate('vendors')"
+            (click)="stateSvc.navigate('categories')"
             class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-fantastic hover:text-truffle-trouble transition-colors whitespace-nowrap shrink-0"
           >
             <span>{{ t.categories.viewAll }}</span>
@@ -306,72 +315,141 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
           </button>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          @for (cat of categoryCards; track cat.id; let idx = $index) {
+        @if (catStatus === 'loading' || catStatus === 'idle') {
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            @for (s of [0, 1, 2, 3]; track s) {
+              <div class="rounded-2xl border border-oatmeal/70 bg-warm-surface aspect-[4/3] animate-pulse"></div>
+            }
+          </div>
+        } @else if (catStatus === 'error') {
+          <div class="rounded-2xl border border-oatmeal bg-white p-8 sm:p-10 text-center space-y-3">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
+              <app-icon name="alert-circle" iconClass="w-5 h-5" />
+            </div>
+            <h3 class="font-display font-bold text-lg text-blue-fantastic">
+              {{ t.states.errorCategoriesTitle }}
+            </h3>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">{{ t.states.errorDesc }}</p>
             <button
               type="button"
-              (click)="openCategory(cat.targetCategory)"
-              [style.transition-delay]="(idx % 4) * 55 + 'ms'"
-              class="gg-reveal gg-card-elevate group relative rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 aspect-[4/3]"
+              (click)="stateSvc.loadCategories()"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-burning-flame hover:bg-burning-flame-hover text-abyssal text-xs font-bold transition-colors"
             >
-              <img
-                [src]="cat.image"
-                [alt]="t.catLabels[cat.id].label"
-                referrerpolicy="no-referrer"
-                class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-              />
-              <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(27,38,50,0.06) 24%, rgba(27,38,50,0.88) 100%)"></div>
-              <div class="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex items-end justify-between gap-2 text-palladian">
-                <div>
-                  <h3 class="font-display font-bold text-lg sm:text-xl leading-tight">
-                    {{ t.catLabels[cat.id].label }}
-                  </h3>
-                  <p class="text-[11px] sm:text-xs text-palladian/80 mt-0.5 line-clamp-1">
-                    {{ t.catLabels[cat.id].subtitle }}
-                  </p>
-                </div>
-                <app-icon name="arrow-up-right" iconClass="w-4 h-4 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </div>
+              <span>{{ t.states.retry }}</span>
             </button>
-          }
-        </div>
+          </div>
+        } @else if (cats.length === 0) {
+          <div class="rounded-2xl border border-oatmeal bg-white p-8 sm:p-10 text-center space-y-2">
+            <h3 class="font-display font-bold text-lg text-blue-fantastic">
+              {{ t.states.emptyCategoriesTitle }}
+            </h3>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">
+              {{ t.states.emptyCategoriesDesc }}
+            </p>
+          </div>
+        } @else {
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            @for (cat of cats; track cat.slug; let idx = $index) {
+              @if (cat.active !== false) {
+                <button
+                  type="button"
+                  (click)="openBackendCategory(cat)"
+                  [style.transition-delay]="(idx % 4) * 55 + 'ms'"
+                  class="gg-reveal gg-card-elevate group relative rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 aspect-[4/3]"
+                >
+                  @if (cat.imageUrl) {
+                    <img
+                      [src]="cat.imageUrl"
+                      [alt]="cat.name"
+                      referrerpolicy="no-referrer"
+                      class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    />
+                  }
+                  <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(27,38,50,0.06) 24%, rgba(27,38,50,0.88) 100%)"></div>
+                  <div class="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex items-end justify-between gap-2 text-palladian">
+                    <div>
+                      <h3 class="font-display font-bold text-lg sm:text-xl leading-tight">
+                        {{ cat.name }}
+                      </h3>
+                    </div>
+                    <app-icon name="arrow-up-right" iconClass="w-4 h-4 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </div>
+                </button>
+              }
+            }
+          </div>
+        }
       </section>
 
       <!-- 4. BEST SELLING SECTION (Best Deal Badge) -->
-      @if (bestSellers.length > 0) {
-        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28">
-          <div class="gg-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <p class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-truffle-trouble mb-2.5">
-                <app-icon name="trending-up" iconClass="w-3.5 h-3.5" />
-                <span>{{ t.bestSellers.kicker }}</span>
-              </p>
-              <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-[-0.025em] text-blue-fantastic" style="text-wrap: balance">
-                {{ t.bestSellers.title }}
-              </h2>
-              <p class="mt-2 text-sm text-slate-muted">{{ t.bestSellers.subtitle }}</p>
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28">
+        <div class="gg-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <p class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-truffle-trouble mb-2.5">
+              <app-icon name="trending-up" iconClass="w-3.5 h-3.5" />
+              <span>{{ t.bestSellers.kicker }}</span>
+            </p>
+            <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-[-0.025em] text-blue-fantastic" style="text-wrap: balance">
+              {{ t.bestSellers.title }}
+            </h2>
+            <p class="mt-2 text-sm text-slate-muted">{{ t.bestSellers.subtitle }}</p>
+          </div>
+          <button
+            type="button"
+            (click)="stateSvc.navigate('shop')"
+            class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-fantastic hover:text-truffle-trouble transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>{{ t.bestSellers.viewAll }}</span>
+            <app-icon name="arrow-right" iconClass="w-4 h-4" />
+          </button>
+        </div>
+
+        @if (prodStatus === 'loading' || prodStatus === 'idle') {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            @for (s of [0, 1, 2, 3]; track s) {
+              <div class="rounded-2xl border border-oatmeal bg-white overflow-hidden animate-pulse">
+                <div class="aspect-[4/3] bg-warm-surface"></div>
+                <div class="p-5 space-y-2.5">
+                  <div class="h-3 w-24 rounded bg-warm-surface"></div>
+                  <div class="h-5 w-4/5 rounded bg-warm-surface"></div>
+                  <div class="h-4 w-1/3 rounded bg-warm-surface"></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (prodStatus === 'error') {
+          <div class="rounded-2xl border border-oatmeal bg-white p-8 sm:p-10 text-center space-y-3">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
+              <app-icon name="alert-circle" iconClass="w-5 h-5" />
             </div>
+            <h3 class="font-display font-bold text-lg text-blue-fantastic">
+              {{ t.states.errorProductsTitle }}
+            </h3>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">{{ t.states.errorDesc }}</p>
             <button
               type="button"
-              (click)="stateSvc.navigate('shop')"
-              class="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-fantastic hover:text-truffle-trouble transition-colors whitespace-nowrap shrink-0"
+              (click)="stateSvc.loadProducts()"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-burning-flame hover:bg-burning-flame-hover text-abyssal text-xs font-bold transition-colors"
             >
-              <span>{{ t.bestSellers.viewAll }}</span>
-              <app-icon name="arrow-right" iconClass="w-4 h-4" />
+              <span>{{ t.states.retry }}</span>
             </button>
           </div>
-
+        } @else if (bestSellers.length === 0) {
+          <div class="rounded-2xl border border-oatmeal bg-white p-8 sm:p-10 text-center space-y-2">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-blue-fantastic flex items-center justify-center">
+              <app-icon name="shopping-bag" iconClass="w-5 h-5" />
+            </div>
+            <h3 class="font-display font-bold text-lg text-blue-fantastic">
+              {{ t.states.emptyProductsTitle }}
+            </h3>
+            <p class="text-sm text-slate-muted max-w-lg mx-auto">
+              {{ t.states.emptyProductsDesc }}
+            </p>
+          </div>
+        } @else {
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            @for (item of bestSellers; track item.product.id; let idx = $index) {
-              @let product = item.product;
-              @let variant = product.variants[0];
-              @if (variant) {
-                @let netPrice = variant.marketplacePricePaisa - variant.promoDiscountPaisa;
-                @let hasDiscount = variant.compareAtPaisa && variant.compareAtPaisa > netPrice;
-                @let inStock = product.type === 'DIGITAL' || variant.stockQty - variant.reservedQty > 0;
-                @let trProd = langSvc.locProduct(product);
-                @let bizName = getBizName(product.businessId, t.bestSellers.verifiedStorefront);
-
+            @for (product of bestSellers; track product.slug; let idx = $index) {
+              @if (product.visible !== false) {
                 <article
                   [style.transition-delay]="(idx % 4) * 50 + 'ms'"
                   class="gg-reveal gg-card-elevate group bg-white border border-oatmeal hover:border-truffle-trouble/55 rounded-2xl overflow-hidden flex flex-col"
@@ -380,15 +458,10 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
                     <button
                       type="button"
                       (click)="stateSvc.detailProduct.set(product)"
-                      class="w-full h-full block"
-                      [attr.aria-label]="trProd.name"
+                      class="w-full h-full flex items-center justify-center"
+                      [attr.aria-label]="product.name"
                     >
-                      <img
-                        [src]="item.photo"
-                        [alt]="trProd.name"
-                        referrerpolicy="no-referrer"
-                        class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                      />
+                      <app-icon name="package" iconClass="w-10 h-10 text-blue-fantastic/35" />
                     </button>
                     <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-truffle-trouble text-palladian text-[10px] font-bold uppercase tracking-wider shadow-sm">
                       {{ t.bestSellers.badge }}
@@ -397,45 +470,36 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
 
                   <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
                     <div>
-                      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-muted mb-1">
-                        <span class="truncate font-medium">{{ bizName }}</span>
-                        <span class="inline-flex items-center gap-1 shrink-0 tabular-nums text-abyssal font-semibold">
-                          <app-icon name="star" iconClass="w-3 h-3 text-burning-flame" [filled]="true" />
-                          {{ langSvc.fmtNum(product.rating.toFixed(1)) }}
-                        </span>
-                      </div>
+                      @if (product.status) {
+                        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-muted mb-1">
+                          <span class="truncate font-medium">{{ langSvc.locStatus(product.status) }}</span>
+                        </div>
+                      }
 
                       <button type="button" (click)="stateSvc.detailProduct.set(product)" class="text-left w-full">
                         <h3 class="font-display font-bold text-base text-blue-fantastic group-hover:text-truffle-trouble transition-colors line-clamp-1">
-                          {{ trProd.name }}
+                          {{ product.name }}
                         </h3>
                       </button>
 
-                      <p class="mt-1 text-[11px] font-medium text-slate-muted tabular-nums">
-                        {{ lang === 'bn' ? item.soldBn : item.soldLabel }} {{ t.bestSellers.sold }}@if (variant.label) { · {{ langSvc.locVariant(variant.label) }}}
-                      </p>
+                      @if (product.description) {
+                        <p class="mt-1 text-xs text-slate-muted line-clamp-2">
+                          {{ product.description }}
+                        </p>
+                      }
                     </div>
 
-                    <div class="pt-3 border-t border-oatmeal/70 flex items-end justify-between gap-3">
-                      <div class="tabular-nums">
-                        <span class="font-display font-bold text-lg text-truffle-trouble block leading-none">
-                          {{ langSvc.fmtPrice(netPrice) }}
-                        </span>
-                        @if (hasDiscount && variant.compareAtPaisa) {
-                          <span class="text-[11px] text-slate-muted line-through mt-1 block">
-                            {{ langSvc.fmtPrice(variant.compareAtPaisa) }}
-                          </span>
-                        }
-                      </div>
+                    <div class="pt-3 border-t border-oatmeal/70 flex items-center justify-between gap-3">
+                      <span class="text-xs font-medium text-slate-muted">
+                        {{ t.states.priceUnavailable }}
+                      </span>
 
                       <button
                         type="button"
-                        [disabled]="!inStock"
-                        (click)="stateSvc.addToCart(product, variant.id, 1)"
-                        [class]="'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold transition-colors whitespace-nowrap shrink-0 ' + (inStock ? 'bg-burning-flame hover:bg-burning-flame-hover text-abyssal' : 'bg-warm-surface text-slate-muted cursor-not-allowed')"
+                        (click)="stateSvc.detailProduct.set(product)"
+                        class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold bg-burning-flame hover:bg-burning-flame-hover text-abyssal transition-colors whitespace-nowrap shrink-0"
                       >
-                        <app-icon name="shopping-bag" iconClass="w-3.5 h-3.5" />
-                        <span>{{ t.bestSellers.add }}</span>
+                        <span>{{ lang === 'bn' ? 'বিস্তারিত' : 'Details' }}</span>
                       </button>
                     </div>
                   </div>
@@ -443,8 +507,8 @@ const BEST_SELLER_META: { id: string; photo: string; soldLabel: string; soldBn: 
               }
             }
           </div>
-        </section>
-      }
+        }
+      </section>
 
       <!-- 5. How It Works — Blue Fantastic Dark Section -->
       <section id="about" class="mt-20 sm:mt-28 bg-blue-fantastic text-palladian scroll-mt-16">
@@ -545,8 +609,6 @@ export class StorefrontComponent implements AfterViewInit, OnDestroy {
 
   readonly heroLeft = HERO_COLLAGE_LEFT;
   readonly heroRight = HERO_COLLAGE_RIGHT;
-  readonly promotedShops = PROMOTED_SHOPS;
-  readonly categoryCards = CATEGORY_CARDS;
   readonly voiceIdx = signal(0);
 
   private observer?: IntersectionObserver;
@@ -556,17 +618,6 @@ export class StorefrontComponent implements AfterViewInit, OnDestroy {
   readonly marqueeDoubled = computed(() => {
     const items = this.langSvc.t().marquee;
     return [...items, ...items];
-  });
-
-  readonly bestSellingProducts = computed(() => {
-    const products = this.stateSvc.storefrontProducts();
-    const byId = new Map(products.map((p) => [p.id, p]));
-    const items: { product: Product; photo: string; soldLabel: string; soldBn: string }[] = [];
-    for (const meta of BEST_SELLER_META) {
-      const product = byId.get(meta.id);
-      if (product) items.push({ product, ...meta });
-    }
-    return items;
   });
 
   ngAfterViewInit(): void {
@@ -629,18 +680,13 @@ export class StorefrontComponent implements AfterViewInit, OnDestroy {
     window.addEventListener('scroll', this.scrollListener, { passive: true });
   }
 
-  getBizName(bizId: string, fallback: string): string {
-    const biz = this.stateSvc.areaBusinesses().find((b) => b.id === bizId);
-    return biz ? this.langSvc.locBizName(biz.name) : fallback;
+  openBusiness(biz: BusinessDto): void {
+    this.stateSvc.selectedBusinessId.set(biz.name);
+    this.stateSvc.navigate('shop');
   }
 
-  openCategory(target: CategoryId): void {
-    if (target === 'all') this.stateSvc.navigate('shop');
-    else this.stateSvc.selectCategoryAndOpenShop(target);
-  }
-
-  scrollToCategories(): void {
-    document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' });
+  openBackendCategory(cat: ProductCategoryDto): void {
+    this.stateSvc.selectCategoryAndOpenShop(cat.slug);
   }
 
   getActiveVoice(t: ReturnType<LangService['t']>) {

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -27,7 +28,16 @@ public class BusinessController {
     }
 
     @GetMapping
-    public ResponseEntity<List<BusinessDto>> getAll() {
+    public ResponseEntity<List<BusinessDto>> getAll(
+            @RequestParam(required = false) Boolean promoted,
+            @RequestParam(required = false) Boolean bestSelling,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String shopSlug,
+            @RequestParam(required = false) Boolean bestDeal,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
+    ) {
         return ResponseEntity.ok(businessService.getAll());
     }
 

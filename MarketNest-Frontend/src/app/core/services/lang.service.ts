@@ -75,21 +75,19 @@ export class LangService {
     badgeText?: string;
     complianceNote?: string;
   } {
+    const desc = p.description ?? '';
     if (this.langSignal() === 'en') {
       return {
         name: p.name,
-        shortDesc: p.shortDesc,
-        badgeText: p.badgeText,
-        complianceNote: p.complianceNote,
+        shortDesc: desc,
       };
     }
-    const mapped = PRODUCT_BN_MAP[p.id];
+    const mapped = PRODUCT_BN_MAP[p.slug];
     return {
       name: mapped?.name || p.name,
-      shortDesc: mapped?.shortDesc || p.shortDesc,
-      badgeText:
-        mapped?.badgeText || (p.badgeText ? BADGE_BN_MAP[p.badgeText] || p.badgeText : undefined),
-      complianceNote: mapped?.complianceNote || p.complianceNote,
+      shortDesc: mapped?.shortDesc || desc,
+      badgeText: mapped?.badgeText,
+      complianceNote: mapped?.complianceNote,
     };
   }
 

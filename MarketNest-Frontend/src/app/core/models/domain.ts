@@ -16,8 +16,6 @@ export type RoleCode =
 
 export type ScopeType = 'PLATFORM' | 'BUSINESS' | 'LOCATION';
 
-export type ProductType = 'PHYSICAL' | 'SERVICE' | 'DIGITAL';
-
 export type ArtworkId =
   | 'strawberries'
   | 'avocado'
@@ -50,34 +48,47 @@ export type CategoryId =
   | 'fruits'
   | 'services';
 
-export interface BusinessLocation {
-  id: string;
-  businessId: string;
+/** Real backend DTO for `/api/v1/businesses` (no id field). Tracked by `name`. */
+export interface BusinessDto {
   name: string;
-  area: string;
-  district: string;
-  posEnabled: boolean;
-  pickupEnabled: boolean;
-  active: boolean;
+  description?: string | null;
+  logoUrl?: string | null;
+  approvalStatus?: string | null;
+  businessStatus?: string | null;
+  currencyCode?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
-export interface Business {
-  id: string;
+export type Business = BusinessDto;
+
+/** Real backend DTO for `/api/v1/product-categories` (no id field). Tracked by `slug`. */
+export interface ProductCategoryDto {
   name: string;
   slug: string;
-  tagline: string;
-  categoryScope: string;
-  jurisdiction: string;
-  currency: 'BDT';
-  licenseNo: string;
-  status: 'ACTIVE' | 'PENDING' | 'SUSPENDED';
-  marketplaceActive: boolean;
-  minOrderBdt: number;
-  commissionPct: number;
-  serviceAreaIds: string[];
-  district: string;
-  locations: BusinessLocation[];
+  sortOrder?: number | null;
+  active?: boolean | null;
+  imageUrl?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
+
+export type ProductCategory = ProductCategoryDto;
+
+/** Real backend DTO for `/api/v1/products` (no id field). Tracked by `slug`. */
+export interface ProductDto {
+  name: string;
+  slug: string;
+  description?: string | null;
+  status?: string | null;
+  visible?: boolean | null;
+  inventoryTrackingMode?: string | null;
+  complianceStatus?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export type Product = ProductDto;
 
 export interface SavedAddress {
   id: string;
@@ -118,7 +129,6 @@ export interface AuthUser {
   mobile: string;
   verified: boolean;
   twoFactorEnabled: boolean;
-  isDemo?: boolean;
   memberships: Membership[];
 }
 
@@ -132,51 +142,11 @@ export interface ActiveContext {
   selectedAt: string;
 }
 
-export interface ProductVariant {
-  id: string;
-  label: string;
-  sku: string;
-  marketplacePricePaisa: number;
-  posPricePaisa: number;
-  compareAtPaisa?: number;
-  promoDiscountPaisa: number;
-  stockQty: number;
-  reservedQty: number;
-  lotCode: string;
-  expiryDate: string;
-  wacPaisa: number;
-}
-
-export interface Product {
-  id: string;
-  businessId: string;
-  category: Exclude<CategoryId, 'all'>;
-  name: string;
-  shortDesc: string;
-  type: ProductType;
-  artwork: ArtworkId;
-  useGeneratedImage?: string;
-  rating: number;
-  reviewCount: number;
-  badgeText?: string;
-  isBestDeal?: boolean;
-  isFeatured?: boolean;
-  isWeeklyDeal?: boolean;
-  isWeeklySpotlight?: boolean;
-  restricted?: boolean;
-  complianceNote?: string;
-  taxPct: number;
-  returnWindowDays: number;
-  variants: ProductVariant[];
-}
-
 export interface CartItem {
-  productId: string;
-  variantId: string;
-  businessId: string;
-  locationId: string;
+  productSlug: string;
+  productName: string;
+  businessName?: string;
   quantity: number;
-  addedAtPaisa: number;
 }
 
 export interface DeliveryArea {
@@ -377,7 +347,7 @@ export interface OfflineQueuedSale {
 export interface HeldPosSale {
   id: string;
   label: string;
-  items: { productId: string; variantId: string; quantity: number }[];
+  items: { productSlug: string; quantity: number }[];
   manualDiscountPaisa: number;
   heldAt: string;
 }

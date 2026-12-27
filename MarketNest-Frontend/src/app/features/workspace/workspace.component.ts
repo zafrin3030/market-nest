@@ -5,7 +5,6 @@ import type {
   BusinessApplication,
   HeldPosSale,
   Product,
-  ProductVariant,
   WorkspaceTab,
 } from '../../core/models/domain';
 import {
@@ -15,15 +14,13 @@ import {
   OFFLINE_MAX_QUEUE_PAISA,
   OFFLINE_MAX_QUEUE_TX,
   OFFLINE_MAX_SINGLE_TX_PAISA,
-  pctOfPaisa,
 } from '../../core/utils/finance';
 import { LangService } from '../../core/services/lang.service';
 import { MarketStateService } from '../../core/services/market-state.service';
 import { IconComponent, type IconName } from '../../shared/components/icon/icon.component';
 
 interface PosLineItem {
-  productId: string;
-  variantId: string;
+  productSlug: string;
   quantity: number;
 }
 
@@ -320,26 +317,27 @@ interface SidebarItem {
               <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
                 <!-- Product Tiles -->
                 <div class="xl:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  @for (p of physicalProducts(); track p.id) {
-                    @let v = p.variants[0];
+                  @for (p of physicalProducts(); track p.slug) {
                     <button
                       type="button"
                       (click)="addPosProduct(p)"
                       class="text-left bg-white border border-hairline hover:border-forest rounded-2xl p-3.5 transition-colors flex flex-col justify-between gap-2"
                     >
                       <div>
-                        <p class="font-mono text-[10px] text-ink-muted">{{ v.sku }}</p>
+                        <p class="font-mono text-[10px] text-ink-muted truncate">{{ p.slug }}</p>
                         <p class="font-display font-semibold text-xs text-ink mt-0.5 line-clamp-1">
-                          {{ langSvc.locProductNameById(p.id, p.name) }}
+                          {{ langSvc.locProductNameById(p.slug, p.name) }}
                         </p>
                       </div>
                       <div class="flex items-baseline justify-between tabular-nums">
-                        <span class="font-bold text-sm text-forest">
-                          {{ langSvc.fmtPrice(v.posPricePaisa - v.promoDiscountPaisa) }}
+                        <span class="font-medium text-xs text-ink-muted">
+                          {{ langSvc.t().states.priceUnavailable }}
                         </span>
-                        <span class="text-[10px] text-ink-muted">
-                          {{ langSvc.fmtNum(v.stockQty) }} {{ tw.left }}
-                        </span>
+                        @if (p.status) {
+                          <span class="text-[10px] text-ink-muted">
+                            {{ langSvc.locStatus(p.status) }}
+                          </span>
+                        }
                       </div>
                     </button>
                   }
@@ -379,22 +377,22 @@ interface SidebarItem {
                     <p class="py-8 text-center text-xs text-ink-muted">{{ tw.selectItemsPrompt }}</p>
                   } @else {
                     <div class="space-y-2.5 max-h-56 overflow-y-auto">
-                      @for (pi of posItems(); track pi.productId + '-' + pi.variantId) {
-                        @let pv = posProductVariant(pi);
-                        @if (pv) {
+                      @for (pi of posItems(); track pi.productSlug) {
+                        @let prod = posProductItem(pi);
+                        @if (prod) {
                           <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
                             <div class="min-w-0">
                               <p class="font-medium text-ink truncate">
-                                {{ langSvc.locProductNameById(pv.product.id, pv.product.name) }}
+                                {{ langSvc.locProductNameById(prod.slug, prod.name) }}
                               </p>
-                              <p class="text-[11px] text-ink-muted">
-                                {{ langSvc.fmtPrice(pv.variant.posPricePaisa) }} {{ tw.each }}
+                              <p class="text-[11px] text-ink-muted font-mono truncate">
+                                {{ prod.slug }}
                               </p>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                               <button
                                 type="button"
-                                (click)="adjustPosQty(pi.productId, -1)"
+                                (click)="adjustPosQty(pi.productSlug, -1)"
                                 class="w-6 h-6 rounded-full border border-hairline flex items-center justify-center"
                               >
                                 <app-icon name="minus" iconClass="w-3 h-3" />
@@ -402,14 +400,14 @@ interface SidebarItem {
                               <span class="w-5 text-center font-semibold">{{ langSvc.fmtNum(pi.quantity) }}</span>
                               <button
                                 type="button"
-                                (click)="adjustPosQty(pi.productId, 1)"
+                                (click)="adjustPosQty(pi.productSlug, 1)"
                                 class="w-6 h-6 rounded-full border border-hairline flex items-center justify-center"
                               >
                                 <app-icon name="plus" iconClass="w-3 h-3" />
                               </button>
                               <button
                                 type="button"
-                                (click)="removePosItem(pi.productId)"
+                                (click)="removePosItem(pi.productSlug)"
                                 class="text-ink-muted hover:text-tomato p-1"
                               >
                                 <app-icon name="trash-2" iconClass="w-3.5 h-3.5" />
@@ -689,9 +687,9 @@ interface SidebarItem {
                     name="adjSku"
                     class="w-full px-3 py-2 rounded-xl border border-hairline bg-white text-xs"
                   >
-                    @for (opt of skuOptions(); track opt.sku) {
-                      <option [value]="opt.sku">
-                        {{ opt.sku }} — {{ langSvc.locProductNameById(opt.productId, opt.productName) }} ({{ langSvc.fmtNum(opt.stockQty) }} {{ tw.inStock }}, {{ langSvc.fmtPrice(opt.wacPaisa) }})
+                    @for (opt of skuOptions(); track opt.slug) {
+                      <option [value]="opt.slug">
+                        {{ opt.slug }} — {{ langSvc.locProductNameById(opt.slug, opt.productName) }}
                       </option>
                     }
                   </select>
@@ -1007,7 +1005,7 @@ export class WorkspaceComponent {
   countedCashInput = '';
 
   // Stock adjustment state
-  adjSku = this.stateSvc.state().products[0]?.variants[0]?.sku || '';
+  adjSku = this.stateSvc.visibleProducts()[0]?.slug || '';
   adjQty = '-5';
   adjReason =
     this.langSvc.lang() === 'bn' ? 'আনলোডের সময় ক্ষতিগ্রস্ত' : 'Damaged during unloading';
@@ -1023,8 +1021,8 @@ export class WorkspaceComponent {
 
   readonly scopedBusiness = computed(() => {
     const st = this.stateSvc.state();
-    const id = st.activeContext?.businessId;
-    return id ? st.businesses.find((b) => b.id === id) : undefined;
+    const name = st.activeContext?.businessName;
+    return name ? st.businesses.find((b) => b.name === name) : undefined;
   });
 
   readonly scopedOrders = computed(() => {
@@ -1065,28 +1063,15 @@ export class WorkspaceComponent {
   );
 
   readonly physicalProducts = computed(() =>
-    this.stateSvc
-      .state()
-      .products.filter((p) => p.type === 'PHYSICAL')
-      .slice(0, 12)
+    this.stateSvc.visibleProducts().slice(0, 12)
   );
 
-  readonly skuOptions = computed(() => {
-    const opts: { sku: string; productId: string; productName: string; stockQty: number; wacPaisa: number }[] = [];
-    for (const p of this.stateSvc.state().products) {
-      if (p.type !== 'PHYSICAL') continue;
-      for (const v of p.variants) {
-        opts.push({
-          sku: v.sku,
-          productId: p.id,
-          productName: p.name,
-          stockQty: v.stockQty,
-          wacPaisa: v.wacPaisa,
-        });
-      }
-    }
-    return opts;
-  });
+  readonly skuOptions = computed(() =>
+    this.stateSvc.visibleProducts().map((p) => ({
+      slug: p.slug,
+      productName: p.name,
+    }))
+  );
 
   readonly offlineMetrics = computed(() => {
     const unsynced = this.stateSvc.state().offlineQueue.filter((q) => !q.synced);
@@ -1102,22 +1087,9 @@ export class WorkspaceComponent {
   });
 
   readonly posCalc = computed(() => {
-    const st = this.stateSvc.state();
-    const prodMap = new Map<string, Product>();
-    for (const p of st.products) prodMap.set(p.id, p);
-
-    let posListPaisa = 0;
-    let posItemPromoPaisa = 0;
-    let posTaxPaisa = 0;
-    for (const pi of this.posItems()) {
-      const p = prodMap.get(pi.productId);
-      const v = p?.variants.find((vr) => vr.id === pi.variantId);
-      if (!p || !v) continue;
-      posListPaisa += v.posPricePaisa * pi.quantity;
-      posItemPromoPaisa += v.promoDiscountPaisa * pi.quantity;
-      const lineAfterPromo = (v.posPricePaisa - v.promoDiscountPaisa) * pi.quantity;
-      posTaxPaisa += pctOfPaisa(lineAfterPromo, p.taxPct);
-    }
+    const posListPaisa = 0;
+    const posItemPromoPaisa = 0;
+    const posTaxPaisa = 0;
     const requestedDiscountPaisa = Math.max(
       0,
       Math.round((parseFloat(this.posManualDiscountBdt()) || 0) * 100)
@@ -1128,10 +1100,7 @@ export class WorkspaceComponent {
       requestedDiscountPaisa,
       this.activeRole()
     );
-    const posGrandTotalPaisa = Math.max(
-      0,
-      discountEval.discountBasePaisa - requestedDiscountPaisa + posTaxPaisa
-    );
+    const posGrandTotalPaisa = 0;
     return {
       posListPaisa,
       posItemPromoPaisa,
@@ -1184,35 +1153,31 @@ export class WorkspaceComponent {
   }
 
   addPosProduct(p: Product): void {
-    const v = p.variants[0];
     this.posItems.update((prev) => {
-      const idx = prev.findIndex((i) => i.productId === p.id && i.variantId === v.id);
+      const idx = prev.findIndex((i) => i.productSlug === p.slug);
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
         return next;
       }
-      return [...prev, { productId: p.id, variantId: v.id, quantity: 1 }];
+      return [...prev, { productSlug: p.slug, quantity: 1 }];
     });
   }
 
-  posProductVariant(pi: PosLineItem): { product: Product; variant: ProductVariant } | null {
-    const p = this.stateSvc.state().products.find((pr) => pr.id === pi.productId);
-    const v = p?.variants.find((vr) => vr.id === pi.variantId);
-    if (!p || !v) return null;
-    return { product: p, variant: v };
+  posProductItem(pi: PosLineItem): Product | null {
+    return this.stateSvc.state().products.find((pr) => pr.slug === pi.productSlug) || null;
   }
 
-  adjustPosQty(productId: string, delta: number): void {
+  adjustPosQty(productSlug: string, delta: number): void {
     this.posItems.update((prev) =>
       prev
-        .map((x) => (x.productId === productId ? { ...x, quantity: x.quantity + delta } : x))
+        .map((x) => (x.productSlug === productSlug ? { ...x, quantity: x.quantity + delta } : x))
         .filter((x) => x.quantity > 0)
     );
   }
 
-  removePosItem(productId: string): void {
-    this.posItems.update((prev) => prev.filter((x) => x.productId !== productId));
+  removePosItem(productSlug: string): void {
+    this.posItems.update((prev) => prev.filter((x) => x.productSlug !== productSlug));
   }
 
   holdSale(): void {

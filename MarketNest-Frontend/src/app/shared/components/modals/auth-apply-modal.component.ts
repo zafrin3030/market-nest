@@ -1,7 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { AuthUser, Membership } from '../../../core/models/domain';
-import { DEMO_USERS } from '../../../core/data/seed';
+import type { Membership } from '../../../core/models/domain';
 import { LangService } from '../../../core/services/lang.service';
 import { MarketStateService, type AuthModalMode } from '../../../core/services/market-state.service';
 import { IconComponent } from '../icon/icon.component';
@@ -121,32 +120,12 @@ const BUSINESS_CATEGORIES = [
                 }
                 <button
                   type="submit"
-                  class="w-full py-2.5 rounded-full bg-forest hover:bg-forest-soft text-white font-semibold text-sm transition-colors"
+                  [disabled]="submitting()"
+                  class="w-full py-2.5 rounded-full bg-forest hover:bg-forest-soft disabled:opacity-60 text-white font-semibold text-sm transition-colors"
                 >
-                  {{ a.signIn }}
+                  {{ submitting() ? (langSvc.lang() === 'bn' ? 'অপেক্ষা করুন...' : 'Signing in...') : a.signIn }}
                 </button>
               </form>
-
-              <div class="pt-4 border-t border-hairline space-y-2.5">
-                <p class="text-xs font-semibold text-ink-muted">{{ a.quickDemo }}</p>
-                <div class="grid grid-cols-1 gap-2">
-                  @for (du of demoUsers; track du.id) {
-                    <button
-                      type="button"
-                      (click)="stateSvc.signIn(du)"
-                      class="text-left px-3.5 py-2.5 rounded-xl border border-hairline hover:border-forest hover:bg-surface transition-colors flex items-center justify-between gap-3"
-                    >
-                      <div class="min-w-0">
-                        <p class="text-xs font-semibold text-ink">{{ du.fullName }}</p>
-                        <p class="text-[11px] text-ink-muted truncate">{{ du.email }}</p>
-                      </div>
-                      <span class="text-[11px] font-semibold text-forest shrink-0">
-                        {{ du.memberships.length > 1 ? langSvc.fmtNum(du.memberships.length) + ' ' + a.contexts : langSvc.locRole(du.memberships[0].role) }}
-                      </span>
-                    </button>
-                  }
-                </div>
-              </div>
             }
 
             <!-- REGISTER -->
@@ -240,9 +219,10 @@ const BUSINESS_CATEGORIES = [
                   }
                   <button
                     type="submit"
-                    class="w-full py-2.5 rounded-full bg-lime-fresh hover:bg-lime-hover text-forest-deep font-display font-bold text-sm transition-colors"
+                    [disabled]="submitting()"
+                    class="w-full py-2.5 rounded-full bg-lime-fresh hover:bg-lime-hover disabled:opacity-60 text-forest-deep font-display font-bold text-sm transition-colors"
                   >
-                    {{ a.sendOtp }}
+                    {{ submitting() ? (langSvc.lang() === 'bn' ? 'অপেক্ষা করুন...' : 'Submitting...') : a.sendOtp }}
                   </button>
                 </form>
               } @else {
@@ -250,8 +230,7 @@ const BUSINESS_CATEGORIES = [
                   <div class="p-4 rounded-xl bg-surface text-xs space-y-1">
                     <p class="font-semibold text-ink">{{ a.otpTitle }}</p>
                     <p class="text-ink-muted">
-                      {{ a.otpDesc }} {{ regForm.value.mobile }}. {{ a.verificationCode }}:
-                      <strong class="font-mono text-forest">482190</strong>
+                      {{ a.otpDesc }} {{ regForm.value.mobile }}.
                     </p>
                   </div>
                   <label class="block">
@@ -259,7 +238,7 @@ const BUSINESS_CATEGORIES = [
                     <input
                       type="text"
                       formControlName="code"
-                      placeholder="482190"
+                      [placeholder]="a.sixDigitCode"
                       class="w-full px-3.5 py-2 rounded-xl border border-hairline text-center font-mono text-base tracking-widest focus:border-forest focus:outline-none"
                     />
                   </label>
@@ -268,9 +247,10 @@ const BUSINESS_CATEGORIES = [
                   }
                   <button
                     type="submit"
-                    class="w-full py-2.5 rounded-full bg-forest hover:bg-forest-soft text-white font-semibold text-sm transition-colors"
+                    [disabled]="submitting()"
+                    class="w-full py-2.5 rounded-full bg-forest hover:bg-forest-soft disabled:opacity-60 text-white font-semibold text-sm transition-colors"
                   >
-                    {{ a.verifyActivate }}
+                    {{ submitting() ? (langSvc.lang() === 'bn' ? 'যাচাই হচ্ছে...' : 'Verifying...') : a.verifyActivate }}
                   </button>
                 </form>
               }
@@ -316,7 +296,7 @@ const BUSINESS_CATEGORIES = [
                   <div class="p-3.5 rounded-xl bg-surface text-xs space-y-1">
                     <p class="font-semibold text-ink">{{ a.recoveryIssued }}</p>
                     <p class="text-ink-muted">
-                      {{ a.enterCode }} <strong class="font-mono text-forest">739104</strong> {{ a.andChooseNewPass }}
+                      {{ a.enterCode }} {{ a.andChooseNewPass }}
                     </p>
                   </div>
                   <label class="block">
@@ -324,7 +304,7 @@ const BUSINESS_CATEGORIES = [
                     <input
                       type="text"
                       formControlName="code"
-                      placeholder="739104"
+                      [placeholder]="a.sixDigitRecovery"
                       class="w-full px-3.5 py-2 rounded-xl border border-hairline text-center font-mono text-base tracking-widest focus:border-forest focus:outline-none"
                     />
                   </label>
@@ -520,9 +500,9 @@ export class AuthApplyModalComponent {
   readonly langSvc = inject(LangService);
   private readonly fb = inject(FormBuilder);
 
-  readonly demoUsers = DEMO_USERS;
   readonly businessCategories = BUSINESS_CATEGORIES;
 
+  readonly submitting = signal(false);
   readonly showLoginPass = signal(false);
   readonly showRegPass = signal(false);
   readonly loginError = signal('');
@@ -534,8 +514,8 @@ export class AuthApplyModalComponent {
   readonly bizError = signal('');
 
   readonly loginForm = this.fb.nonNullable.group({
-    email: ['nadia@example.com', Validators.required],
-    password: ['demo-pass', Validators.required],
+    email: ['', Validators.required],
+    password: ['', Validators.required],
   });
 
   readonly regForm = this.fb.nonNullable.group({
@@ -586,22 +566,12 @@ export class AuthApplyModalComponent {
     this.switchMode('forgot');
   }
 
-  submitLogin(): void {
+  async submitLogin(): Promise<void> {
     const a = this.langSvc.t().auth;
-    const st = this.stateSvc.state();
-    const key = (this.loginForm.value.email || '').trim().toLowerCase();
+    const key = (this.loginForm.value.email || '').trim();
     const pass = this.loginForm.value.password || '';
-    const allUsers = [...DEMO_USERS, ...st.registeredUsers];
-    const matched = allUsers.find(
-      (u) => u.email.toLowerCase() === key || u.mobile.toLowerCase() === key
-    );
-    if (!matched) {
-      this.loginError.set(a.errors.invalidCreds);
-      return;
-    }
-    const storedPass = st.userPasswords[matched.email.toLowerCase()];
-    if (storedPass && pass !== storedPass) {
-      this.loginError.set(a.errors.wrongPassword);
+    if (!key) {
+      this.loginError.set(a.errors.enterIdentifier);
       return;
     }
     if (!pass.trim()) {
@@ -609,10 +579,15 @@ export class AuthApplyModalComponent {
       return;
     }
     this.loginError.set('');
-    this.stateSvc.signIn(matched);
+    this.submitting.set(true);
+    const res = await this.stateSvc.loginWithBackend(key, pass);
+    this.submitting.set(false);
+    if (!res.ok) {
+      this.loginError.set(res.message);
+    }
   }
 
-  submitRegister(): void {
+  async submitRegister(): Promise<void> {
     const a = this.langSvc.t().auth;
     const val = this.regForm.getRawValue();
     if (!val.fullName.trim() || !val.mobile.trim() || !val.email.trim()) {
@@ -627,65 +602,66 @@ export class AuthApplyModalComponent {
       this.regError.set(a.errors.passMatch);
       return;
     }
-    const allUsers = [...DEMO_USERS, ...this.stateSvc.state().registeredUsers];
-    const dup = allUsers.some(
-      (u) =>
-        u.email.toLowerCase() === val.email.trim().toLowerCase() ||
-        u.mobile.trim() === val.mobile.trim()
-    );
-    if (dup) {
-      this.regError.set(a.errors.dupAccount);
-      return;
-    }
     this.regError.set('');
-    this.otpStep.set(true);
-  }
-
-  submitOtp(): void {
-    const a = this.langSvc.t().auth;
-    if (this.otpForm.getRawValue().code.trim() !== '482190') {
-      this.regError.set(a.errors.wrongOtp);
-      return;
-    }
-    const val = this.regForm.getRawValue();
-    const uid = `usr_${Date.now()}`;
-    const newUser: AuthUser = {
-      id: uid,
+    this.submitting.set(true);
+    const res = await this.stateSvc.registerCustomerWithBackend({
       fullName: val.fullName.trim(),
       email: val.email.trim().toLowerCase(),
       mobile: val.mobile.trim(),
-      verified: true,
-      twoFactorEnabled: false,
-      memberships: [
-        {
-          id: `mem_${Date.now()}`,
-          userId: uid,
-          scopeType: 'PLATFORM',
-          role: 'CUSTOMER',
-        },
-      ],
-    };
+      password: val.password,
+    });
+    this.submitting.set(false);
+    if (!res.ok) {
+      this.regError.set(res.message);
+      return;
+    }
+    this.regForm.reset();
+    this.otpStep.set(false);
+  }
+
+  async submitOtp(): Promise<void> {
+    const a = this.langSvc.t().auth;
+    const code = this.otpForm.getRawValue().code.trim();
+    if (!code) {
+      this.regError.set(a.errors.wrongOtp);
+      return;
+    }
+    const mobile = this.regForm.getRawValue().mobile.trim();
+    this.submitting.set(true);
+    const res = await this.stateSvc.verifyOtpWithBackend(mobile, 'REGISTER_VERIFY', code);
+    this.submitting.set(false);
+    if (!res.ok) {
+      this.regError.set(res.message);
+      return;
+    }
     this.otpStep.set(false);
     this.otpForm.reset({ code: '' });
     this.regForm.reset();
     this.regError.set('');
-    this.stateSvc.registerCustomer(newUser, val.password);
   }
 
-  submitForgotRequest(): void {
+  async submitForgotRequest(): Promise<void> {
     const a = this.langSvc.t().auth;
-    if (!this.forgotReqForm.getRawValue().identifier.trim()) {
+    const identifier = this.forgotReqForm.getRawValue().identifier.trim();
+    if (!identifier) {
       this.forgotError.set(a.errors.enterIdentifier);
       return;
     }
     this.forgotError.set('');
+    this.submitting.set(true);
+    const res = await this.stateSvc.requestOtpWithBackend(identifier, 'PASSWORD_RESET');
+    this.submitting.set(false);
+    if (!res.ok) {
+      this.forgotError.set(res.message);
+      return;
+    }
     this.forgotStep.set('verify');
   }
 
-  submitForgotConfirm(): void {
+  async submitForgotConfirm(): Promise<void> {
     const a = this.langSvc.t().auth;
     const val = this.forgotConfirmForm.getRawValue();
-    if (val.code.trim() !== '739104') {
+    if (!val.code.trim()) {
       this.forgotError.set(a.errors.wrongRecovery);
       return;
     }
@@ -697,11 +673,15 @@ export class AuthApplyModalComponent {
       this.forgotError.set(a.errors.newPassMatch);
       return;
     }
+    const identifier = this.forgotReqForm.getRawValue().identifier.trim();
     this.forgotError.set('');
-    this.stateSvc.resetPassword(
-      this.forgotReqForm.getRawValue().identifier.trim().toLowerCase(),
-      val.newPassword
-    );
+    this.submitting.set(true);
+    const res = await this.stateSvc.verifyOtpWithBackend(identifier, 'PASSWORD_RESET', val.code.trim());
+    this.submitting.set(false);
+    if (!res.ok) {
+      this.forgotError.set(res.message);
+      return;
+    }
     this.forgotStep.set('done');
   }
 
@@ -725,7 +705,7 @@ export class AuthApplyModalComponent {
     );
   }
 
-  submitBusinessApp(): void {
+  async submitBusinessApp(): Promise<void> {
     const a = this.langSvc.t().auth;
     if (!this.stateSvc.state().user) {
       this.bizError.set(a.errors.loginFirst);
@@ -737,12 +717,18 @@ export class AuthApplyModalComponent {
       return;
     }
     this.bizError.set('');
-    this.stateSvc.submitApplication({
+    this.submitting.set(true);
+    const res = await this.stateSvc.submitApplicationWithBackend({
       businessName: val.businessName.trim(),
       categoryScope: val.categoryScope,
       licenseNo: val.licenseNo.trim().toUpperCase(),
       regulated: val.regulated,
     });
+    this.submitting.set(false);
+    if (!res.ok) {
+      this.bizError.set(res.message);
+      return;
+    }
     this.bizSubmitted.set(true);
     this.applyForm.reset({
       businessName: '',

@@ -2,22 +2,18 @@ import { Component, effect, inject, signal } from '@angular/core';
 import { MarketStateService } from '../../../core/services/market-state.service';
 import { LangService } from '../../../core/services/lang.service';
 import { IconComponent } from '../icon/icon.component';
-import { ProductArtworkComponent } from '../product-artwork/product-artwork.component';
 
 @Component({
   selector: 'app-product-modal',
   standalone: true,
-  imports: [IconComponent, ProductArtworkComponent],
+  imports: [IconComponent],
   template: `
     @if (stateSvc.detailProduct(); as product) {
       @let biz = stateSvc.detailBusiness();
       @let trProd = langSvc.locProduct(product);
-      @let activeBranches = getActiveBranches(biz);
-      @let variant = getVariant(product);
-      @let netMarketplace = variant.marketplacePricePaisa - variant.promoDiscountPaisa;
-      @let available = getAvailable(variant);
-      @let wished = stateSvc.state().wishlist.includes(product.id);
+      @let wished = stateSvc.state().wishlist.includes(product.slug);
       @let pm = langSvc.t().productModal;
+      @let lang = langSvc.lang();
 
       <div
         class="fixed inset-0 z-50 bg-transparent flex items-center justify-center p-4"
@@ -30,14 +26,16 @@ import { ProductArtworkComponent } from '../product-artwork/product-artwork.comp
           aria-modal="true"
           [attr.aria-label]="trProd.name"
         >
-          <!-- Left media -->
+          <!-- Left media placeholder (ProductDto has no imageUrl yet) -->
           <div class="bg-surface p-8 flex flex-col items-center justify-center relative min-h-[260px]">
-            <span class="absolute top-5 left-5 text-xs font-medium text-ink-muted">
-              {{ trProd.badgeText || langSvc.locBadge(product.type) }}
-            </span>
+            @if (product.status) {
+              <span class="absolute top-5 left-5 text-xs font-medium text-ink-muted">
+                {{ langSvc.locStatus(product.status) }}
+              </span>
+            }
             <button
               type="button"
-              (click)="stateSvc.toggleWish(product.id)"
+              (click)="stateSvc.toggleWish(product.slug)"
               [attr.aria-label]="pm.toggleWish"
               class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white border border-hairline flex items-center justify-center text-ink-muted hover:text-tomato transition-colors"
             >
@@ -48,25 +46,21 @@ import { ProductArtworkComponent } from '../product-artwork/product-artwork.comp
               />
             </button>
 
-            @if (product.useGeneratedImage) {
-              <img
-                [src]="product.useGeneratedImage"
-                [alt]="trProd.name"
-                referrerpolicy="no-referrer"
-                class="w-56 h-56 object-contain rounded-2xl mix-blend-multiply"
-              />
-            } @else {
-              <app-product-artwork [artwork]="product.artwork" svgClass="w-48 h-48" />
-            }
+            <div class="w-40 h-40 rounded-2xl bg-white/70 border border-hairline/60 flex items-center justify-center text-ink-muted/45">
+              <app-icon name="package" iconClass="w-16 h-16" />
+            </div>
           </div>
 
-          <!-- Right purchase module -->
+          <!-- Right details module -->
           <div class="p-6 sm:p-7 flex flex-col justify-between gap-5">
             <div>
               <div class="flex items-start justify-between gap-3">
                 <div>
-                  <p class="text-xs text-forest font-semibold">
-                    {{ biz ? langSvc.locBizName(biz.name) : pm.verifiedVendor }} · {{ langSvc.locCategory(product.category) }}
+                  <p class="text-xs text-forest font-semibold font-mono">
+                    @if (biz) {
+                      {{ langSvc.locBizName(biz.name) }} ·
+                    }
+                    {{ product.slug }}
                   </p>
                   <h2 class="font-display font-bold text-2xl text-ink mt-1 leading-tight">
                     {{ trProd.name }}
@@ -82,78 +76,31 @@ import { ProductArtworkComponent } from '../product-artwork/product-artwork.comp
                 </button>
               </div>
 
-              <div class="flex items-center gap-2 mt-2 text-xs text-ink-muted tabular-nums">
-                <span class="inline-flex items-center gap-1">
-                  <app-icon name="star" iconClass="w-3.5 h-3.5 text-burning-flame" [filled]="true" />
-                  <strong class="text-ink">{{ langSvc.fmtNum(product.rating.toFixed(1)) }}</strong>
-                  ({{ langSvc.fmtNum(product.reviewCount) }} {{ pm.reviews }})
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{{ pm.sku }} {{ variant.sku }}</span>
-              </div>
-
-              <p class="mt-3 text-sm text-ink-muted leading-relaxed">
-                {{ trProd.shortDesc }}
-              </p>
-
-              <!-- Variant selector -->
-              <div class="mt-4">
-                <p class="text-xs font-semibold text-ink mb-2">{{ pm.chooseVariant }}</p>
-                <div class="flex flex-wrap gap-2">
-                  @for (v of product.variants; track v.id) {
-                    <button
-                      type="button"
-                      (click)="selectVariant(v.id)"
-                      [class]="'px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ' + (v.id === variant.id ? 'bg-forest text-white border-forest' : 'bg-white text-ink border-hairline hover:border-forest')"
-                    >
-                      {{ langSvc.locVariant(v.label) }}
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <!-- Branch selector -->
-              @if (activeBranches.length > 0) {
-                <div class="mt-4">
-                  <p class="text-xs font-semibold text-ink mb-2 flex items-center gap-1.5">
-                    <app-icon name="map-pin" iconClass="w-3.5 h-3.5 text-forest" />
-                    <span>{{ pm.selectBranch }}</span>
-                  </p>
-                  <div class="flex flex-wrap gap-2">
-                    @for (loc of activeBranches; track loc.id) {
-                      <button
-                        type="button"
-                        (click)="locationId.set(loc.id)"
-                        [class]="'px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ' + (loc.id === locationId() ? 'bg-forest text-white border-forest' : 'bg-white text-ink border-hairline hover:border-forest')"
-                      >
-                        {{ langSvc.locBranch(loc.name) }}
-                      </button>
-                    }
-                  </div>
-                </div>
+              @if (trProd.shortDesc) {
+                <p class="mt-3 text-sm text-ink-muted leading-relaxed">
+                  {{ trProd.shortDesc }}
+                </p>
               }
 
-              <div class="mt-4 pt-3 border-t border-hairline space-y-1.5 text-xs text-ink-muted tabular-nums">
-                <div class="flex items-center justify-between">
-                  <span>{{ pm.availableStock }}</span>
-                  <span [class]="available > 5 ? 'text-forest font-semibold' : 'text-truffle-trouble font-semibold'">
-                    {{ product.type === 'DIGITAL' ? pm.instantDigital : langSvc.fmtNum(available) + ' ' + pm.units + ' (' + langSvc.fmtNum(variant.reservedQty) + ' ' + pm.reserved + ')' }}
-                  </span>
-                </div>
-                @if (product.type === 'PHYSICAL') {
+              <div class="mt-4 pt-3 border-t border-hairline space-y-1.5 text-xs text-ink-muted">
+                @if (product.status) {
                   <div class="flex items-center justify-between">
-                    <span>{{ pm.lotExpiry }}</span>
-                    <span>{{ variant.lotCode }} · {{ langSvc.fmtNum(variant.expiryDate) }}</span>
+                    <span>{{ lang === 'bn' ? 'অবস্থা' : 'Status' }}</span>
+                    <span class="font-semibold text-ink">{{ langSvc.locStatus(product.status) }}</span>
                   </div>
                 }
-                <div class="flex items-center justify-between">
-                  <span>{{ pm.posPrice }}</span>
-                  <span>{{ langSvc.fmtPrice(variant.posPricePaisa) }} ({{ pm.zeroFee }})</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span>{{ pm.returnWindow }}</span>
-                  <span>{{ langSvc.fmtNum(product.returnWindowDays) }} {{ pm.daysFromDelivery }}</span>
-                </div>
+                @if (product.inventoryTrackingMode) {
+                  <div class="flex items-center justify-between">
+                    <span>{{ lang === 'bn' ? 'ইনভেন্টরি ট্র্যাকিং' : 'Inventory mode' }}</span>
+                    <span class="font-mono text-ink">{{ product.inventoryTrackingMode }}</span>
+                  </div>
+                }
+                @if (product.complianceStatus) {
+                  <div class="flex items-center justify-between">
+                    <span>{{ lang === 'bn' ? 'কমপ্লায়েন্স' : 'Compliance' }}</span>
+                    <span class="font-medium text-ink">{{ langSvc.locStatus(product.complianceStatus) }}</span>
+                  </div>
+                }
               </div>
 
               @if (trProd.complianceNote) {
@@ -166,18 +113,8 @@ import { ProductArtworkComponent } from '../product-artwork/product-artwork.comp
 
             <div class="pt-4 border-t border-hairline">
               <div class="flex items-baseline justify-between mb-3">
-                <div class="flex items-baseline gap-2 tabular-nums">
-                  <span class="font-display font-bold text-2xl text-ink">
-                    {{ langSvc.fmtPrice(netMarketplace) }}
-                  </span>
-                  @if (variant.compareAtPaisa && variant.compareAtPaisa > netMarketplace) {
-                    <span class="text-sm text-ink-muted line-through">
-                      {{ langSvc.fmtPrice(variant.compareAtPaisa) }}
-                    </span>
-                  }
-                </div>
-                <span class="text-[11px] text-ink-muted">
-                  {{ product.taxPct > 0 ? '+' + langSvc.fmtNum(product.taxPct) + '% ' + pm.vat : pm.zeroVat }}
+                <span class="text-sm font-medium text-ink-muted">
+                  {{ langSvc.t().states.priceUnavailable }}
                 </span>
               </div>
 
@@ -195,7 +132,7 @@ import { ProductArtworkComponent } from '../product-artwork/product-artwork.comp
                   <button
                     type="button"
                     [attr.aria-label]="pm.incQty"
-                    (click)="incQty(available)"
+                    (click)="incQty()"
                     class="w-10 h-10 flex items-center justify-center text-ink hover:text-forest"
                   >
                     <app-icon name="plus" iconClass="w-4 h-4" />
@@ -203,11 +140,10 @@ import { ProductArtworkComponent } from '../product-artwork/product-artwork.comp
                 </div>
                 <button
                   type="button"
-                  [disabled]="available === 0"
-                  (click)="addToCart(product, variant.id)"
-                  class="flex-1 h-10 rounded-full bg-lime-fresh hover:bg-lime-hover disabled:bg-surface disabled:text-ink-muted text-forest-deep font-display font-bold text-sm transition-colors"
+                  (click)="addToCart(product)"
+                  class="flex-1 h-10 rounded-full bg-lime-fresh hover:bg-lime-hover text-forest-deep font-display font-bold text-sm transition-colors"
                 >
-                  {{ available === 0 ? pm.outOfStock : pm.addToCart }}
+                  {{ pm.addToCart }}
                 </button>
               </div>
             </div>
@@ -221,54 +157,26 @@ export class ProductModalComponent {
   readonly stateSvc = inject(MarketStateService);
   readonly langSvc = inject(LangService);
 
-  readonly variantId = signal<string>('');
-  readonly locationId = signal<string>('');
   readonly qty = signal<number>(1);
 
   constructor() {
     effect(() => {
-      const product = this.stateSvc.detailProduct();
-      const biz = this.stateSvc.detailBusiness();
-      const selectedAreaName = this.stateSvc.selectedArea()?.name;
-      if (product) {
-        this.variantId.set(product.variants[0].id);
+      if (this.stateSvc.detailProduct()) {
         this.qty.set(1);
-        const activeBranches = this.getActiveBranches(biz);
-        const areaMatch = selectedAreaName
-          ? activeBranches.find((b) => b.area.toLowerCase() === selectedAreaName.toLowerCase())
-          : undefined;
-        this.locationId.set(areaMatch?.id || activeBranches[0]?.id || '');
       }
     });
-  }
-
-  getActiveBranches(biz: ReturnType<typeof this.stateSvc.detailBusiness>) {
-    return biz?.locations.filter((l) => l.active) || [];
-  }
-
-  getVariant(product: NonNullable<ReturnType<typeof this.stateSvc.detailProduct>>) {
-    return product.variants.find((v) => v.id === this.variantId()) || product.variants[0];
-  }
-
-  getAvailable(variant: { stockQty: number; reservedQty: number }) {
-    return Math.max(0, variant.stockQty - variant.reservedQty);
-  }
-
-  selectVariant(id: string): void {
-    this.variantId.set(id);
-    this.qty.set(1);
   }
 
   decQty(): void {
     this.qty.update((q) => Math.max(1, q - 1));
   }
 
-  incQty(max: number): void {
-    this.qty.update((q) => Math.min(Math.max(1, max), q + 1));
+  incQty(): void {
+    this.qty.update((q) => q + 1);
   }
 
-  addToCart(product: NonNullable<ReturnType<typeof this.stateSvc.detailProduct>>, variantId: string): void {
-    this.stateSvc.addToCart(product, variantId, this.qty(), this.locationId() || undefined);
+  addToCart(product: NonNullable<ReturnType<typeof this.stateSvc.detailProduct>>): void {
+    this.stateSvc.addToCart(product, this.qty());
     this.close();
   }
 

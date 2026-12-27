@@ -1,8 +1,17 @@
 export const API_CONFIG = {
-  /** Base URL for future Spring Boot backend integration */
-  baseUrl: 'http://localhost:8080/api',
-  /** Toggle to false once live Spring Boot endpoints are connected */
-  useDemoData: true,
-  storageKey: 'grocerygo_state_v2',
+  baseUrl: 'http://localhost:8080/api/v1',
+  endpoints: {
+    businesses: '/businesses',
+    categories: '/categories',
+    products: '/products',
+    authRegister: '/auth/register',
+    authLogin: '/auth/login',
+    authOtpRequest: '/auth/otp/request',
+    authOtpVerify: '/auth/otp/verify',
+    authMe: '/auth/me',
+    cart: '/cart',
+    wishlist: '/wishlist',
+    businessApplications: '/business-applications',
+  },
   langStorageKey: 'marketnest_lang',
 } as const;
