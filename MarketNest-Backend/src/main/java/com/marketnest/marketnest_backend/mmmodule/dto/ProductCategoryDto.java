@@ -1,7 +1,8 @@
 package com.marketnest.marketnest_backend.mmmodule.dto;
 
-import com.marketnest.marketnest_backend.mmmodule.model.ProductCategory;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -12,60 +13,27 @@ import java.time.LocalDateTime;
 @Setter
 public class ProductCategoryDto {
 
-    @NotBlank
-    @Size(max = 255)
+    private Long id;
+
+    @Positive(message = "Parent category ID must be positive")
+    private Long parentId;
+
+    @NotBlank(message = "Name is required")
+    @Size(max = 255, message = "Name must be at most 255 characters")
     private String name;
 
-    @NotBlank
-    @Size(max = 64)
+    @Size(max = 64, message = "Slug must be at most 64 characters")
     private String slug;
 
-    private Integer sortOrder = 0;
+    @PositiveOrZero(message = "Sort order must be zero or greater")
+    private Integer sortOrder;
 
-    private Boolean active = true;
+    private Boolean active;
 
-    @Size(max = 255)
+    @Size(max = 255, message = "Image URL must be at most 255 characters")
     private String imageUrl;
 
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
-
-    public static ProductCategoryDto from(ProductCategory entity) {
-        if (entity == null) {
-            return null;
-        }
-        ProductCategoryDto dto = new ProductCategoryDto();
-        dto.setName(entity.getName());
-        dto.setSlug(entity.getSlug());
-        dto.setSortOrder(entity.getSortOrder());
-        dto.setActive(entity.getActive());
-        dto.setImageUrl(entity.getImageUrl());
-        dto.setCreatedAt(entity.getCreatedAt());
-        dto.setUpdatedAt(entity.getUpdatedAt());
-        return dto;
-    }
-
-    public ProductCategory toEntity() {
-        ProductCategory entity = new ProductCategory();
-        applyTo(entity);
-        if (createdAt != null) {
-            entity.setCreatedAt(createdAt);
-        }
-        if (updatedAt != null) {
-            entity.setUpdatedAt(updatedAt);
-        }
-        return entity;
-    }
-
-    public void applyTo(ProductCategory entity) {
-        if (entity == null) {
-            return;
-        }
-        entity.setName(name);
-        entity.setSlug(slug);
-        entity.setSortOrder(sortOrder != null ? sortOrder : 0);
-        entity.setActive(active != null ? active : true);
-        entity.setImageUrl(imageUrl);
-    }
 }

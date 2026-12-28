@@ -38,7 +38,8 @@ public class BusinessController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size
     ) {
-        return ResponseEntity.ok(businessService.getAll());
+
+        return ResponseEntity.ok(businessService.getAll(search));
     }
 
     @GetMapping("/{id}")

@@ -40,7 +40,13 @@ export interface BackendAuthResponse {
   user: AuthUser;
 }
 
-
+/**
+ * Real HTTP client for the MarketNest Spring Boot backend (`http://localhost:8080/api/v1`).
+ * Maps strictly to real backend DTOs (`BusinessDto`, `ProductCategoryDto`, `ProductDto`).
+ * Never returns or fabricates fake/demo records — errors propagate honestly to callers.
+ *
+ * Auth JWT is kept strictly in memory (never stored in localStorage/sessionStorage).
+ */
 @Injectable({ providedIn: 'root' })
 export class ApiClientService {
   private readonly http = inject(HttpClient);
@@ -89,15 +95,16 @@ export class ApiClientService {
     };
   }
 
-  private mapCategory(raw: Partial<ProductCategoryDto>): ProductCategoryDto {
+  private mapCategory(raw: Partial<ProductCategoryDto> | null | undefined): ProductCategoryDto {
+    const r = raw ?? {};
     return {
-      name: raw.name ?? '',
-      slug: raw.slug ?? '',
-      sortOrder: typeof raw.sortOrder === 'number' ? raw.sortOrder : null,
-      active: typeof raw.active === 'boolean' ? raw.active : null,
-      imageUrl: raw.imageUrl ?? null,
-      createdAt: raw.createdAt ?? null,
-      updatedAt: raw.updatedAt ?? null,
+      id: r.id ?? '',
+      name: r.name ?? '',
+      slug: r.slug ?? '',
+      sortOrder: typeof r.sortOrder === 'number' ? r.sortOrder : null,
+      active: typeof r.active === 'boolean' ? r.active : null,
+      imageUrl: r.imageUrl ?? null,
+      parentId: r.parentId ?? null,
     };
   }
 
@@ -139,10 +146,16 @@ export class ApiClientService {
 
   getCategories(): Observable<ProductCategoryDto[]> {
     return this.http
-      .get<ApiEnvelope<PageEnvelope<ProductCategoryDto> | ProductCategoryDto[]> | ProductCategoryDto[]>(
+      .get<ProductCategoryDto[] | ApiEnvelope<PageEnvelope<ProductCategoryDto> | ProductCategoryDto[]> | PageEnvelope<ProductCategoryDto> | null>(
         `${this.baseUrl}${API_CONFIG.endpoints.categories}`
       )
-      .pipe(map((res) => this.unwrapList<ProductCategoryDto>(res).map((item) => this.mapCategory(item))));
+      .pipe(
+        map((res) => {
+          if (!res) return [];
+          const list = Array.isArray(res) ? res : this.unwrapList<ProductCategoryDto>(res);
+          return list.map((item) => this.mapCategory(item));
+        })
+      );
   }
 
   getProducts(params?: {

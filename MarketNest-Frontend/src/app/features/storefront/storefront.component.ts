@@ -349,7 +349,7 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
           </div>
         } @else {
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            @for (cat of cats; track cat.slug; let idx = $index) {
+            @for (cat of cats; track cat.id; let idx = $index) {
               @if (cat.active !== false) {
                 <button
                   type="button"

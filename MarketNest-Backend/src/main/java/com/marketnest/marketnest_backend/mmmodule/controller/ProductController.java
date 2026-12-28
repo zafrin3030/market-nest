@@ -38,7 +38,8 @@ public class ProductController {
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size
     ) {
-        return ResponseEntity.ok(productService.getAll());
+
+        return ResponseEntity.ok(productService.getAll(search, category));
     }
 
     @GetMapping("/{id}")

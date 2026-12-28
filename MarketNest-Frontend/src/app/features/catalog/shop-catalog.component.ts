@@ -162,7 +162,7 @@ import { ProductCardComponent } from '../../shared/components/product-card/produ
           >
             {{ langSvc.locCategory('all') }}
           </button>
-          @for (cat of categories; track cat.slug) {
+          @for (cat of categories; track cat.id) {
             @if (cat.active !== false) {
               <button
                 type="button"

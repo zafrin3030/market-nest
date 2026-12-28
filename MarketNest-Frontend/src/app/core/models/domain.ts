@@ -62,15 +62,15 @@ export interface BusinessDto {
 
 export type Business = BusinessDto;
 
-/** Real backend DTO for `/api/v1/product-categories` (no id field). Tracked by `slug`. */
+/** Real backend DTO for `/api/v1/product-categories`. */
 export interface ProductCategoryDto {
+  id: number | string;
   name: string;
   slug: string;
   sortOrder?: number | null;
   active?: boolean | null;
   imageUrl?: string | null;
-  createdAt?: string | null;
-  updatedAt?: string | null;
+  parentId?: number | string | null;
 }
 
 export type ProductCategory = ProductCategoryDto;

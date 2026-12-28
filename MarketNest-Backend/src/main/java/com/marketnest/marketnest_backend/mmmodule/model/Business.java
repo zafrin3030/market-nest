@@ -2,6 +2,7 @@ package com.marketnest.marketnest_backend.mmmodule.model;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
@@ -10,15 +11,17 @@ import java.time.LocalDateTime;
 @Table(name = "businesses")
 @Getter
 @Setter
+@NoArgsConstructor
 public class Business {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
     private Long id;
 
-    @Column(nullable = false, length = 255)
+    @Column(name = "name", nullable = false, length = 255)
     private String name;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "logo_url", length = 255)
@@ -33,13 +36,23 @@ public class Business {
     @Column(name = "currency_code", nullable = false, length = 3)
     private String currencyCode = "BDT";
 
+    @Column(name = "approved_by_user_id")
+    private Long approvedByUserId;
+
+    @Column(name = "jurisdiction_id")
+    private Long jurisdictionId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
     @Version
+    @Column(name = "version")
     private Integer version;
 
     @PrePersist

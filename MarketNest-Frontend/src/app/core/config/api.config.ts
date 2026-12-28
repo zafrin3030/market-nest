@@ -2,7 +2,7 @@ export const API_CONFIG = {
   baseUrl: 'http://localhost:8080/api/v1',
   endpoints: {
     businesses: '/businesses',
-    categories: '/categories',
+    categories: '/product-categories',
     products: '/products',
     authRegister: '/auth/register',
     authLogin: '/auth/login',
