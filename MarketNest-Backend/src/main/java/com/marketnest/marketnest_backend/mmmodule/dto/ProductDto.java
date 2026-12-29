@@ -1,12 +1,9 @@
 package com.marketnest.marketnest_backend.mmmodule.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Getter
@@ -15,48 +12,32 @@ public class ProductDto {
 
     private Long id;
 
-    @NotNull(message = "Business ID is required")
-    @Positive(message = "Business ID must be positive")
     private Long businessId;
 
-    @NotNull(message = "Category ID is required")
-    @Positive(message = "Category ID must be positive")
     private Long categoryId;
 
-    @Positive(message = "Subcategory ID must be positive")
     private Long subcategoryId;
 
-    @Positive(message = "Brand ID must be positive")
     private Long brandId;
 
-    @Positive(message = "Unit of measure ID must be positive")
     private Long unitOfMeasureId;
 
-    @Positive(message = "Product type ID must be positive")
     private Long productTypeId;
 
-    @Positive(message = "Tax class ID must be positive")
     private Long taxClassId;
 
-    @NotBlank(message = "Name is required")
-    @Size(max = 255, message = "Name must be at most 255 characters")
     private String name;
 
-    @Size(max = 64, message = "Slug must be at most 64 characters")
     private String slug;
 
-    @Size(max = 10000, message = "Description must be at most 10000 characters")
     private String description;
 
-    @Size(max = 64, message = "Status must be at most 64 characters")
     private String status;
 
     private Boolean visible;
 
-    @Size(max = 255, message = "Inventory tracking mode must be at most 255 characters")
     private String inventoryTrackingMode;
 
-    @Size(max = 255, message = "Compliance status must be at most 255 characters")
     private String complianceStatus;
 
     private LocalDateTime createdAt;
@@ -64,4 +45,211 @@ public class ProductDto {
     private LocalDateTime updatedAt;
 
     private LocalDateTime deletedAt;
+
+    @Getter
+    @Setter
+    public static class ProductTypeDto {
+        private Long id;
+        private String code;
+        private String name;
+        private String description;
+        private Boolean digital;
+        private Boolean bundle;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class ProductVariantDto {
+        private Long id;
+        private Long productId;
+        private Long unitOfMeasureId;
+        private String sku;
+        private String title;
+        private String barcode;
+        private BigDecimal price;
+        private BigDecimal compareAtPrice;
+        private BigDecimal costPrice;
+        private BigDecimal weight;
+        private String status;
+        private Boolean defaultVariant;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+        private LocalDateTime deletedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class BrandDto {
+        private Long id;
+        private Long businessId;
+        private String name;
+        private String slug;
+        private String description;
+        private String logoUrl;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+        private LocalDateTime deletedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class UnitOfMeasureDto {
+        private Long id;
+        private String code;
+        private String name;
+        private String symbol;
+        private String uomType;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class ProductUomConversionDto {
+        private Long id;
+        private Long productId;
+        private Long variantId;
+        private Long fromUomId;
+        private Long toUomId;
+        private BigDecimal conversionFactor;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class ProductMediaDto {
+        private Long id;
+        private Long productId;
+        private Long variantId;
+        private String mediaType;
+        private String mediaUrl;
+        private String altText;
+        private Integer sortOrder;
+        private Boolean primary;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class ProductIdentifierDto {
+        private Long id;
+        private Long productId;
+        private Long variantId;
+        private String identifierType;
+        private String identifierValue;
+        private Boolean primary;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class AttributeDefinitionDto {
+        private Long id;
+        private Long categoryId;
+        private String code;
+        private String name;
+        private String dataType;
+        private Boolean filterable;
+        private Boolean variantAxis;
+        private Boolean required;
+        private Integer sortOrder;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class AttributeOptionDto {
+        private Long id;
+        private Long attributeDefinitionId;
+        private String code;
+        private String label;
+        private Integer sortOrder;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class ProductAttributeValueDto {
+        private Long id;
+        private Long productId;
+        private Long attributeDefinitionId;
+        private Long attributeOptionId;
+        private String valueText;
+        private BigDecimal valueNumber;
+        private Boolean valueBoolean;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class VariantAttributeValueDto {
+        private Long id;
+        private Long variantId;
+        private Long attributeDefinitionId;
+        private Long attributeOptionId;
+        private String valueText;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class BundleComponentDto {
+        private Long id;
+        private Long bundleProductId;
+        private Long componentProductId;
+        private Long componentVariantId;
+        private Long unitOfMeasureId;
+        private BigDecimal quantity;
+        private Integer sortOrder;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class DigitalProductAssetDto {
+        private Long id;
+        private Long productId;
+        private Long variantId;
+        private String fileName;
+        private String fileUrl;
+        private String mimeType;
+        private Long fileSizeBytes;
+        private Integer maxDownloads;
+        private Integer expiryDays;
+        private Boolean active;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
+
+    @Getter
+    @Setter
+    public static class ProductComplianceApprovalDto {
+        private Long id;
+        private Long productId;
+        private Long jurisdictionId;
+        private Long reviewedByUserId;
+        private String status;
+        private String notes;
+        private LocalDateTime reviewedAt;
+        private LocalDateTime expiresAt;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
+    }
 }

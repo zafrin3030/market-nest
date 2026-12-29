@@ -8,12 +8,14 @@ import com.marketnest.marketnest_backend.mmmodule.model.ProductCategory;
 import com.marketnest.marketnest_backend.mmmodule.repository.BusinessRepository;
 import com.marketnest.marketnest_backend.mmmodule.repository.ProductCategoryRepository;
 import com.marketnest.marketnest_backend.mmmodule.repository.ProductRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Locale;
 
 @Service
 public class ProductService {
@@ -33,28 +35,39 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductDto> getAll(String search, String category) {
+    public Page<ProductDto> fetchPage(int pageNum, int limit, String sortField) {
+        return fetchPage(pageNum, limit, sortField, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductDto> fetchPage(int pageNum, int limit, String sortField, String search, String category) {
+        int safePage = Math.max(pageNum, 0);
+        int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
+        String safeSortField = (sortField == null || sortField.isBlank()) ? "id" : sortField.trim();
+        Pageable pageable = PageRequest.of(safePage, safeLimit, Sort.by(safeSortField).ascending());
+
         String normalizedSearch = normalize(search);
         String normalizedCategory = normalize(category);
 
-        List<Product> products;
-        if (normalizedCategory != null) {
-            products = productRepository.findByCategoryNameContainingIgnoreCaseAndDeletedAtIsNull(normalizedCategory);
-            if (normalizedSearch != null) {
-                String lowerSearch = normalizedSearch.toLowerCase(Locale.ROOT);
-                products = products.stream()
-                        .filter(p -> p.getName() != null && p.getName().toLowerCase(Locale.ROOT).contains(lowerSearch))
-                        .toList();
-            }
+        Page<Product> productPage;
+        if (normalizedCategory != null && normalizedSearch != null) {
+            productPage = productRepository
+                    .findByCategoryNameContainingIgnoreCaseAndNameContainingIgnoreCaseAndDeletedAtIsNull(
+                            normalizedCategory, normalizedSearch, pageable
+                    );
+        } else if (normalizedCategory != null) {
+            productPage = productRepository.findByCategoryNameContainingIgnoreCaseAndDeletedAtIsNull(
+                    normalizedCategory, pageable
+            );
         } else if (normalizedSearch != null) {
-            products = productRepository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(normalizedSearch);
+            productPage = productRepository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(
+                    normalizedSearch, pageable
+            );
         } else {
-            products = productRepository.findByDeletedAtIsNull();
+            productPage = productRepository.findByDeletedAtIsNull(pageable);
         }
 
-        return products.stream()
-                .map(this::toDto)
-                .toList();
+        return productPage.map(this::toDto);
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +85,7 @@ public class ProductService {
         ProductCategory subcategory = resolveSubcategory(dto.getSubcategoryId());
 
         applyEditableFields(dto, entity, business, category, subcategory);
+
         entity.setComplianceStatus("PENDING");
 
         Product saved = productRepository.save(entity);
@@ -85,6 +99,7 @@ public class ProductService {
         Business business = resolveBusiness(dto.getBusinessId());
         ProductCategory category = resolveCategory(dto.getCategoryId(), "Category");
         ProductCategory subcategory = resolveSubcategory(dto.getSubcategoryId());
+
 
         applyEditableFields(dto, entity, business, category, subcategory);
 
@@ -138,7 +153,10 @@ public class ProductService {
         entity.setUnitOfMeasureId(dto.getUnitOfMeasureId());
         entity.setProductTypeId(dto.getProductTypeId());
         entity.setTaxClassId(dto.getTaxClassId());
-        entity.setName(dto.getName() != null ? dto.getName().trim() : null);
+        if (dto.getName() == null || dto.getName().isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+        entity.setName(dto.getName().trim());
         entity.setSlug(normalize(dto.getSlug()));
         entity.setDescription(dto.getDescription());
         entity.setStatus(

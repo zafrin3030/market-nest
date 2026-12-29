@@ -2,7 +2,7 @@ package com.marketnest.marketnest_backend.mmmodule.controller;
 
 import com.marketnest.marketnest_backend.mmmodule.dto.BusinessDto;
 import com.marketnest.marketnest_backend.mmmodule.service.BusinessService;
-import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,8 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/v1/businesses")
 public class BusinessController {
@@ -28,18 +26,19 @@ public class BusinessController {
     }
 
     @GetMapping
-    public ResponseEntity<List<BusinessDto>> getAll(
+    public ResponseEntity<Page<BusinessDto>> getAll(
             @RequestParam(required = false) Boolean promoted,
             @RequestParam(required = false) Boolean bestSelling,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String shopSlug,
             @RequestParam(required = false) Boolean bestDeal,
-            @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortField
     ) {
 
-        return ResponseEntity.ok(businessService.getAll(search));
+        return ResponseEntity.ok(businessService.fetchPage(page, size, sortField, search));
     }
 
     @GetMapping("/{id}")
@@ -48,12 +47,12 @@ public class BusinessController {
     }
 
     @PostMapping
-    public ResponseEntity<BusinessDto> create(@Valid @RequestBody BusinessDto dto) {
+    public ResponseEntity<BusinessDto> create(@RequestBody BusinessDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(businessService.create(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<BusinessDto> update(@PathVariable Long id, @Valid @RequestBody BusinessDto dto) {
+    public ResponseEntity<BusinessDto> update(@PathVariable Long id, @RequestBody BusinessDto dto) {
         return ResponseEntity.ok(businessService.update(id, dto));
     }
 

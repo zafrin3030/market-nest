@@ -4,11 +4,14 @@ import com.marketnest.marketnest_backend.mmmodule.dto.BusinessDto;
 import com.marketnest.marketnest_backend.mmmodule.exception.ResourceNotFoundException;
 import com.marketnest.marketnest_backend.mmmodule.model.Business;
 import com.marketnest.marketnest_backend.mmmodule.repository.BusinessRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 public class BusinessService {
@@ -20,14 +23,23 @@ public class BusinessService {
     }
 
     @Transactional(readOnly = true)
-    public List<BusinessDto> getAll(String search) {
+    public Page<BusinessDto> fetchPage(int pageNum, int limit, String sortField) {
+        return fetchPage(pageNum, limit, sortField, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BusinessDto> fetchPage(int pageNum, int limit, String sortField, String search) {
+        int safePage = Math.max(pageNum, 0);
+        int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
+        String safeSortField = (sortField == null || sortField.isBlank()) ? "id" : sortField.trim();
+        Pageable pageable = PageRequest.of(safePage, safeLimit, Sort.by(safeSortField).ascending());
+
         String normalizedSearch = normalize(search);
-        List<Business> businesses = normalizedSearch == null
-                ? businessRepository.findByDeletedAtIsNull()
-                : businessRepository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(normalizedSearch);
-        return businesses.stream()
-                .map(this::toDto)
-                .toList();
+        Page<Business> businessPage = normalizedSearch == null
+                ? businessRepository.findByDeletedAtIsNull(pageable)
+                : businessRepository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(normalizedSearch, pageable);
+
+        return businessPage.map(this::toDto);
     }
 
     @Transactional(readOnly = true)
@@ -41,7 +53,6 @@ public class BusinessService {
     public BusinessDto create(BusinessDto dto) {
         Business entity = new Business();
         applyEditableFields(dto, entity);
-
         entity.setApprovalStatus("PENDING");
         entity.setBusinessStatus("ACTIVE");
         Business saved = businessRepository.save(entity);
@@ -67,7 +78,10 @@ public class BusinessService {
     }
 
     private void applyEditableFields(BusinessDto dto, Business entity) {
-        entity.setName(dto.getName() != null ? dto.getName().trim() : null);
+        if (dto.getName() == null || dto.getName().isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+        entity.setName(dto.getName().trim());
         entity.setDescription(dto.getDescription());
         entity.setLogoUrl(normalize(dto.getLogoUrl()));
         entity.setCurrencyCode(

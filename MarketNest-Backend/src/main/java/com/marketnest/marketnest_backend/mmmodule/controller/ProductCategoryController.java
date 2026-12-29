@@ -2,7 +2,7 @@ package com.marketnest.marketnest_backend.mmmodule.controller;
 
 import com.marketnest.marketnest_backend.mmmodule.dto.ProductCategoryDto;
 import com.marketnest.marketnest_backend.mmmodule.service.ProductCategoryService;
-import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,8 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/v1/product-categories")
 public class ProductCategoryController {
@@ -28,18 +26,19 @@ public class ProductCategoryController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductCategoryDto>> getAll(
+    public ResponseEntity<Page<ProductCategoryDto>> getAll(
             @RequestParam(required = false) Boolean promoted,
             @RequestParam(required = false) Boolean bestSelling,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String shopSlug,
             @RequestParam(required = false) Boolean bestDeal,
-            @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortField
     ) {
 
-        return ResponseEntity.ok(productCategoryService.getAll(search));
+        return ResponseEntity.ok(productCategoryService.fetchPage(page, size, sortField, search));
     }
 
     @GetMapping("/{id}")
@@ -48,12 +47,12 @@ public class ProductCategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<ProductCategoryDto> create(@Valid @RequestBody ProductCategoryDto dto) {
+    public ResponseEntity<ProductCategoryDto> create(@RequestBody ProductCategoryDto dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(productCategoryService.create(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductCategoryDto> update(@PathVariable Long id, @Valid @RequestBody ProductCategoryDto dto) {
+    public ResponseEntity<ProductCategoryDto> update(@PathVariable Long id, @RequestBody ProductCategoryDto dto) {
         return ResponseEntity.ok(productCategoryService.update(id, dto));
     }
 

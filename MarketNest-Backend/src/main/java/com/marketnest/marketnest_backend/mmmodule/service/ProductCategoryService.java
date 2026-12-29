@@ -4,11 +4,14 @@ import com.marketnest.marketnest_backend.mmmodule.dto.ProductCategoryDto;
 import com.marketnest.marketnest_backend.mmmodule.exception.ResourceNotFoundException;
 import com.marketnest.marketnest_backend.mmmodule.model.ProductCategory;
 import com.marketnest.marketnest_backend.mmmodule.repository.ProductCategoryRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 @Service
@@ -21,14 +24,23 @@ public class ProductCategoryService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductCategoryDto> getAll(String search) {
+    public Page<ProductCategoryDto> fetchPage(int pageNum, int limit, String sortField) {
+        return fetchPage(pageNum, limit, sortField, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductCategoryDto> fetchPage(int pageNum, int limit, String sortField, String search) {
+        int safePage = Math.max(pageNum, 0);
+        int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
+        String safeSortField = (sortField == null || sortField.isBlank()) ? "id" : sortField.trim();
+        Pageable pageable = PageRequest.of(safePage, safeLimit, Sort.by(safeSortField).ascending());
+
         String normalizedSearch = normalize(search);
-        List<ProductCategory> categories = normalizedSearch == null
-                ? productCategoryRepository.findByActiveTrue()
-                : productCategoryRepository.findByNameContainingIgnoreCaseAndActiveTrue(normalizedSearch);
-        return categories.stream()
-                .map(this::toDto)
-                .toList();
+        Page<ProductCategory> categoryPage = normalizedSearch == null
+                ? productCategoryRepository.findByActiveTrue(pageable)
+                : productCategoryRepository.findByNameContainingIgnoreCaseAndActiveTrue(normalizedSearch, pageable);
+
+        return categoryPage.map(this::toDto);
     }
 
     @Transactional(readOnly = true)
@@ -93,7 +105,10 @@ public class ProductCategoryService {
 
     private void applyEditableFields(ProductCategoryDto dto, ProductCategory entity, ProductCategory parent) {
         entity.setParent(parent);
-        entity.setName(dto.getName() != null ? dto.getName().trim() : null);
+        if (dto.getName() == null || dto.getName().isBlank()) {
+            throw new IllegalArgumentException("Name is required");
+        }
+        entity.setName(dto.getName().trim());
         entity.setSlug(normalize(dto.getSlug()));
         entity.setSortOrder(dto.getSortOrder() != null ? dto.getSortOrder() : 0);
         entity.setActive(dto.getActive() != null ? dto.getActive() : Boolean.TRUE);
