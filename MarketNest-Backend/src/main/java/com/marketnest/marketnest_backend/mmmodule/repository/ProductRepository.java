@@ -4,6 +4,8 @@ import com.marketnest.marketnest_backend.mmmodule.model.Product;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +35,37 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> findByCategoryNameContainingIgnoreCaseAndNameContainingIgnoreCaseAndDeletedAtIsNull(
             String categoryName,
             String name,
+            Pageable pageable
+    );
+
+    boolean existsBySlugAndDeletedAtIsNull(String slug);
+
+    boolean existsBySlugAndIdNotAndDeletedAtIsNull(String slug, Long id);
+
+    // Excludes soft-deleted products, businesses, and categories while applying optional filters
+    @Query(
+            value = "SELECT p FROM Product p " +
+                    "WHERE p.deletedAt IS NULL " +
+                    "AND p.business.deletedAt IS NULL " +
+                    "AND p.category.deletedAt IS NULL " +
+                    "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+                    "AND (:category IS NULL OR LOWER(p.category.name) LIKE LOWER(CONCAT('%', :category, '%'))) " +
+                    "AND (:businessId IS NULL OR p.business.id = :businessId) " +
+                    "AND (:visible IS NULL OR p.visible = :visible)",
+            countQuery = "SELECT COUNT(p) FROM Product p " +
+                    "WHERE p.deletedAt IS NULL " +
+                    "AND p.business.deletedAt IS NULL " +
+                    "AND p.category.deletedAt IS NULL " +
+                    "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+                    "AND (:category IS NULL OR LOWER(p.category.name) LIKE LOWER(CONCAT('%', :category, '%'))) " +
+                    "AND (:businessId IS NULL OR p.business.id = :businessId) " +
+                    "AND (:visible IS NULL OR p.visible = :visible)"
+    )
+    Page<Product> searchProducts(
+            @Param("search") String search,
+            @Param("category") String category,
+            @Param("businessId") Long businessId,
+            @Param("visible") Boolean visible,
             Pageable pageable
     );
 }

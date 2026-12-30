@@ -102,9 +102,15 @@ import { ProductCardComponent } from '../../shared/components/product-card/produ
                       }
                     </div>
                     @if (biz.businessStatus || biz.approvalStatus) {
-                      <span class="text-xs font-medium text-forest">
-                        {{ langSvc.locStatus(biz.businessStatus || biz.approvalStatus || '') }}
-                      </span>
+                      @if (biz.businessStatus === 'INACTIVE') {
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-soft text-truffle-trouble text-[10px] font-bold">
+                          {{ c.pendingApproval }}
+                        </span>
+                      } @else {
+                        <span class="text-xs font-medium text-forest">
+                          {{ langSvc.locStatus(biz.businessStatus || biz.approvalStatus || '') }}
+                        </span>
+                      }
                     }
                   </div>
                   <h2 class="mt-4 font-display font-bold text-xl text-ink">
@@ -259,9 +265,21 @@ export class ShopCatalogComponent {
 
   readonly filtered = computed<ProductDto[]>(() => {
     const query = this.stateSvc.searchQuery().trim().toLowerCase();
+    const selectedSlug = this.stateSvc.selectedCategory();
+    const selectedCatId =
+      selectedSlug && selectedSlug !== 'all'
+        ? this.stateSvc.categories().find((c) => c.slug === selectedSlug)?.id
+        : undefined;
+
     return this.stateSvc
       .visibleProducts()
       .filter((p) => {
+        if (selectedSlug && selectedSlug !== 'all') {
+          if (selectedCatId === undefined) return false;
+          if (p.categoryId !== selectedCatId && p.subcategoryId !== selectedCatId) {
+            return false;
+          }
+        }
         if (!query) return true;
         return (
           p.name.toLowerCase().includes(query) ||

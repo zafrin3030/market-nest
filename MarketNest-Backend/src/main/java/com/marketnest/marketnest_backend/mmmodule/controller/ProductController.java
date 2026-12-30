@@ -31,14 +31,18 @@ public class ProductController {
             @RequestParam(required = false) Boolean bestSelling,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Boolean visible,
             @RequestParam(required = false) String shopSlug,
             @RequestParam(required = false) Boolean bestDeal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String sortField
     ) {
-
-        return ResponseEntity.ok(productService.fetchPage(page, size, sortField, search, category));
+        // promoted, bestSelling, shopSlug, and bestDeal are accepted for frontend compatibility and ignored.
+        return ResponseEntity.ok(
+                productService.fetchPage(page, size, sortField, search, category, businessId, visible)
+        );
     }
 
     @GetMapping("/{id}")

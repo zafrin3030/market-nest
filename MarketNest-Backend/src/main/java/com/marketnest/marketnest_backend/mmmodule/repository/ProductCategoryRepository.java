@@ -21,4 +21,39 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
     Optional<ProductCategory> findByIdAndActiveTrue(Long id);
 
     List<ProductCategory> findByParentIdAndActiveTrue(Long parentId);
+
+    boolean existsBySlugAndActiveTrue(String slug);
+
+    boolean existsBySlugAndIdNotAndActiveTrue(String slug, Long id);
+
+    List<ProductCategory> findByDeletedAtIsNull();
+
+    Page<ProductCategory> findByDeletedAtIsNull(Pageable pageable);
+
+    List<ProductCategory> findByNameContainingIgnoreCaseAndDeletedAtIsNull(String name);
+
+    Page<ProductCategory> findByNameContainingIgnoreCaseAndDeletedAtIsNull(String name, Pageable pageable);
+
+    Optional<ProductCategory> findByIdAndDeletedAtIsNull(Long id);
+
+    Optional<ProductCategory> findBySlugAndDeletedAtIsNull(String slug);
+
+    boolean existsBySlugAndDeletedAtIsNull(String slug);
+
+    boolean existsBySlugAndIdNotAndDeletedAtIsNull(String slug, Long id);
+
+    // SRS: active is UI toggle, deletedAt is soft delete
+    Page<ProductCategory> findByActiveTrueAndDeletedAtIsNull(Pageable pageable);
+
+    Page<ProductCategory> findByNameContainingIgnoreCaseAndActiveTrueAndDeletedAtIsNull(String name, Pageable pageable);
+
+    Optional<ProductCategory> findByIdAndActiveTrueAndDeletedAtIsNull(Long id);
+
+    boolean existsBySlugAndActiveTrueAndDeletedAtIsNull(String slug);
+
+    boolean existsBySlugAndIdNotAndActiveTrueAndDeletedAtIsNull(String slug, Long id);
+
+    Optional<ProductCategory> findBySlugAndActiveTrueAndDeletedAtIsNull(String slug);
+
+    List<ProductCategory> findByParentIdAndActiveTrueAndDeletedAtIsNull(Long parentId);
 }

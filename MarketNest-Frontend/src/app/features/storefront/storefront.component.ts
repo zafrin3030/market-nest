@@ -40,7 +40,7 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
     @let activeVoice = getActiveVoice(t);
     @let promoted = stateSvc.promotedBusinesses();
     @let bizStatus = stateSvc.businessesStatus();
-    @let cats = stateSvc.categories();
+    @let cats = rootCategories();
     @let catStatus = stateSvc.categoriesStatus();
     @let bestSellers = stateSvc.bestSellingProducts();
     @let prodStatus = stateSvc.productsStatus();
@@ -264,9 +264,15 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
                     @if (shop.businessStatus || shop.approvalStatus || shop.currencyCode) {
                       <div class="flex items-center justify-between gap-2 text-[11px] text-slate-muted mb-1">
                         @if (shop.businessStatus || shop.approvalStatus) {
-                          <span class="font-medium text-truffle-trouble truncate">
-                            {{ langSvc.locStatus(shop.businessStatus || shop.approvalStatus || '') }}
-                          </span>
+                          @if (shop.businessStatus === 'INACTIVE') {
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-soft text-truffle-trouble text-[10px] font-bold">
+                              {{ t.promoted.pendingApproval }}
+                            </span>
+                          } @else {
+                            <span class="font-medium text-truffle-trouble truncate">
+                              {{ langSvc.locStatus(shop.businessStatus || shop.approvalStatus || '') }}
+                            </span>
+                          }
                         }
                         @if (shop.currencyCode) {
                           <span class="shrink-0 font-semibold text-abyssal">{{ shop.currencyCode }}</span>
@@ -619,6 +625,10 @@ export class StorefrontComponent implements AfterViewInit, OnDestroy {
     const items = this.langSvc.t().marquee;
     return [...items, ...items];
   });
+
+  readonly rootCategories = computed<ProductCategoryDto[]>(() =>
+    this.stateSvc.categories().filter((c) => c.active !== false && c.parentId == null)
+  );
 
   ngAfterViewInit(): void {
     this.setupRevealObserver();

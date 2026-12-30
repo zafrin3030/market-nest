@@ -110,6 +110,8 @@ export class MarketStateService {
   readonly selectedCategory = signal<CategoryId | string>('all');
   readonly selectedBusinessId = signal<string | 'all'>('all');
   readonly detailProduct = signal<Product | null>(null);
+  readonly detailProductNotFound = signal<boolean>(false);
+  readonly detailProductError = signal<string | null>(null);
   readonly cartOpen = signal<boolean>(false);
   readonly authOpen = signal<boolean>(false);
   readonly authMode = signal<AuthModalMode>('login');
@@ -167,7 +169,9 @@ export class MarketStateService {
   }
 
   formatApiError(err: unknown, endpointPath: string): string {
-    if (err) {
+    if (err instanceof HttpErrorResponse && err.status === 0) {
+      console.warn(`[MarketNest] Service unreachable on ${endpointPath} (status 0)`);
+    } else if (err) {
       console.error(`[MarketNest] Request failed on ${endpointPath}`, err);
     }
     return this.langSvc.t().states.errorDesc;
@@ -233,6 +237,28 @@ export class MarketStateService {
         this.updateState((prev) => ({ ...prev, products: [] }));
         this.productsError.set(this.formatApiError(err, API_CONFIG.endpoints.products));
         this.productsStatus.set('error');
+      },
+    });
+  }
+
+  loadProductDetail(id: number): void {
+    this.detailProductNotFound.set(false);
+    this.detailProductError.set(null);
+    this.apiClient.getProductDetail(id).subscribe({
+      next: (product) => {
+        this.detailProduct.set(product);
+      },
+      error: (err) => {
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.detailProductNotFound.set(true);
+          this.detailProductError.set(
+            this.langSvc.lang() === 'bn'
+              ? 'পণ্যটি পাওয়া যায়নি। এটি মুছে ফেলা হয়েছে অথবা এর দোকান আর সক্রিয় নেই।'
+              : 'Product not found. It may have been removed or its shop is no longer active.'
+          );
+        } else {
+          this.detailProductError.set(this.formatApiError(err, API_CONFIG.endpoints.products));
+        }
       },
     });
   }
@@ -582,6 +608,8 @@ export class MarketStateService {
     }));
     this.profileModalOpen.set(false);
     this.authOpen.set(false);
+    this.detailProductNotFound.set(false);
+    this.detailProductError.set(null);
     void this.router.navigateByUrl('/');
     this.showToast(this.langSvc.t().toasts.signedOut);
   }

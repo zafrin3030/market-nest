@@ -12,9 +12,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 @Service
 public class BusinessService {
+
+    // Whitelist prevents arbitrary property names from reaching Sort.by(...)
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "name", "createdAt", "updatedAt", "approvalStatus", "businessStatus"
+    );
 
     private final BusinessRepository businessRepository;
 
@@ -31,7 +37,8 @@ public class BusinessService {
     public Page<BusinessDto> fetchPage(int pageNum, int limit, String sortField, String search) {
         int safePage = Math.max(pageNum, 0);
         int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
-        String safeSortField = (sortField == null || sortField.isBlank()) ? "id" : sortField.trim();
+        String trimmedSortField = (sortField == null) ? "" : sortField.trim();
+        String safeSortField = ALLOWED_SORT_FIELDS.contains(trimmedSortField) ? trimmedSortField : "id";
         Pageable pageable = PageRequest.of(safePage, safeLimit, Sort.by(safeSortField).ascending());
 
         String normalizedSearch = normalize(search);
@@ -53,8 +60,9 @@ public class BusinessService {
     public BusinessDto create(BusinessDto dto) {
         Business entity = new Business();
         applyEditableFields(dto, entity);
+        // Server-enforced defaults; client values for approvalStatus and businessStatus are ignored.
         entity.setApprovalStatus("PENDING");
-        entity.setBusinessStatus("ACTIVE");
+        entity.setBusinessStatus("INACTIVE");
         Business saved = businessRepository.save(entity);
         return toDto(saved);
     }
@@ -63,7 +71,7 @@ public class BusinessService {
     public BusinessDto update(Long id, BusinessDto dto) {
         Business entity = businessRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + id));
-
+        // Stored approvalStatus, businessStatus, id, and deletedAt are never overwritten from DTO.
         applyEditableFields(dto, entity);
         Business saved = businessRepository.save(entity);
         return toDto(saved);
@@ -89,8 +97,6 @@ public class BusinessService {
                         ? dto.getCurrencyCode().trim()
                         : "BDT"
         );
-        entity.setApprovedByUserId(dto.getApprovedByUserId());
-        entity.setJurisdictionId(dto.getJurisdictionId());
     }
 
     private BusinessDto toDto(Business entity) {

@@ -26,4 +26,6 @@ public class ProductCategoryDto {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    private LocalDateTime deletedAt;
 }

@@ -37,7 +37,7 @@ public class ProductCategoryController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String sortField
     ) {
-
+        // promoted, bestSelling, category, shopSlug, and bestDeal are accepted for frontend compatibility and ignored.
         return ResponseEntity.ok(productCategoryService.fetchPage(page, size, sortField, search));
     }
 

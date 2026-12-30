@@ -37,7 +37,7 @@ public class BusinessController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String sortField
     ) {
-
+        // promoted, bestSelling, category, shopSlug, and bestDeal are accepted for frontend compatibility and ignored.
         return ResponseEntity.ok(businessService.fetchPage(page, size, sortField, search));
     }
 

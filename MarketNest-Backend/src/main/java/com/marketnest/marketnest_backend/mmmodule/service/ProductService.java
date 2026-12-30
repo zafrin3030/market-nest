@@ -1,6 +1,7 @@
 package com.marketnest.marketnest_backend.mmmodule.service;
 
 import com.marketnest.marketnest_backend.mmmodule.dto.ProductDto;
+import com.marketnest.marketnest_backend.mmmodule.exception.DuplicateResourceException;
 import com.marketnest.marketnest_backend.mmmodule.exception.ResourceNotFoundException;
 import com.marketnest.marketnest_backend.mmmodule.model.Business;
 import com.marketnest.marketnest_backend.mmmodule.model.Product;
@@ -16,9 +17,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 @Service
 public class ProductService {
+
+    // Whitelist prevents arbitrary property names from reaching Sort.by(...)
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "name", "createdAt", "updatedAt", "status", "complianceStatus"
+    );
 
     private final ProductRepository productRepository;
     private final BusinessRepository businessRepository;
@@ -36,37 +43,36 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public Page<ProductDto> fetchPage(int pageNum, int limit, String sortField) {
-        return fetchPage(pageNum, limit, sortField, null, null);
+        return fetchPage(pageNum, limit, sortField, null, null, null, null);
     }
 
     @Transactional(readOnly = true)
     public Page<ProductDto> fetchPage(int pageNum, int limit, String sortField, String search, String category) {
+        return fetchPage(pageNum, limit, sortField, search, category, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductDto> fetchPage(
+            int pageNum,
+            int limit,
+            String sortField,
+            String search,
+            String category,
+            Long businessId,
+            Boolean visible
+    ) {
         int safePage = Math.max(pageNum, 0);
         int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
-        String safeSortField = (sortField == null || sortField.isBlank()) ? "id" : sortField.trim();
+        String trimmedSortField = (sortField == null) ? "" : sortField.trim();
+        String safeSortField = ALLOWED_SORT_FIELDS.contains(trimmedSortField) ? trimmedSortField : "id";
         Pageable pageable = PageRequest.of(safePage, safeLimit, Sort.by(safeSortField).ascending());
 
         String normalizedSearch = normalize(search);
         String normalizedCategory = normalize(category);
 
-        Page<Product> productPage;
-        if (normalizedCategory != null && normalizedSearch != null) {
-            productPage = productRepository
-                    .findByCategoryNameContainingIgnoreCaseAndNameContainingIgnoreCaseAndDeletedAtIsNull(
-                            normalizedCategory, normalizedSearch, pageable
-                    );
-        } else if (normalizedCategory != null) {
-            productPage = productRepository.findByCategoryNameContainingIgnoreCaseAndDeletedAtIsNull(
-                    normalizedCategory, pageable
-            );
-        } else if (normalizedSearch != null) {
-            productPage = productRepository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(
-                    normalizedSearch, pageable
-            );
-        } else {
-            productPage = productRepository.findByDeletedAtIsNull(pageable);
-        }
-
+        Page<Product> productPage = productRepository.searchProducts(
+                normalizedSearch, normalizedCategory, businessId, visible, pageable
+        );
         return productPage.map(this::toDto);
     }
 
@@ -74,6 +80,12 @@ public class ProductService {
     public ProductDto getById(Long id) {
         Product entity = productRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+        if (entity.getBusiness() != null && entity.getBusiness().getDeletedAt() != null) {
+            throw new ResourceNotFoundException("Product not found with id: " + id);
+        }
+        if (entity.getCategory() != null && entity.getCategory().getDeletedAt() != null) {
+            throw new ResourceNotFoundException("Product not found with id: " + id);
+        }
         return toDto(entity);
     }
 
@@ -81,11 +93,18 @@ public class ProductService {
     public ProductDto create(ProductDto dto) {
         Product entity = new Product();
         Business business = resolveBusiness(dto.getBusinessId());
-        ProductCategory category = resolveCategory(dto.getCategoryId(), "Category");
-        ProductCategory subcategory = resolveSubcategory(dto.getSubcategoryId());
+        ProductCategory category = resolveCategory(dto.getCategoryId());
+        ProductCategory subcategory = resolveSubcategory(dto.getSubcategoryId(), category);
 
-        applyEditableFields(dto, entity, business, category, subcategory);
+        String normalizedSlug = normalize(dto.getSlug());
+        if (normalizedSlug != null && productRepository.existsBySlugAndDeletedAtIsNull(normalizedSlug)) {
+            throw new DuplicateResourceException("Product with slug already exists: " + normalizedSlug);
+        }
 
+        applyEditableFields(dto, entity, business, category, subcategory, normalizedSlug);
+        entity.setStatus("ACTIVE");
+        entity.setVisible(Boolean.TRUE);
+        // Server-enforced default; client value for complianceStatus is ignored.
         entity.setComplianceStatus("PENDING");
 
         Product saved = productRepository.save(entity);
@@ -97,11 +116,16 @@ public class ProductService {
         Product entity = productRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
         Business business = resolveBusiness(dto.getBusinessId());
-        ProductCategory category = resolveCategory(dto.getCategoryId(), "Category");
-        ProductCategory subcategory = resolveSubcategory(dto.getSubcategoryId());
+        ProductCategory category = resolveCategory(dto.getCategoryId());
+        ProductCategory subcategory = resolveSubcategory(dto.getSubcategoryId(), category);
 
+        String normalizedSlug = normalize(dto.getSlug());
+        if (normalizedSlug != null && productRepository.existsBySlugAndIdNotAndDeletedAtIsNull(normalizedSlug, id)) {
+            throw new DuplicateResourceException("Product with slug already exists: " + normalizedSlug);
+        }
 
-        applyEditableFields(dto, entity, business, category, subcategory);
+        // Stored complianceStatus, id, and deletedAt are never overwritten from DTO.
+        applyEditableFields(dto, entity, business, category, subcategory, normalizedSlug);
 
         Product saved = productRepository.save(entity);
         return toDto(saved);
@@ -123,20 +147,24 @@ public class ProductService {
                 .orElseThrow(() -> new ResourceNotFoundException("Business not found with id: " + businessId));
     }
 
-    private ProductCategory resolveCategory(Long categoryId, String label) {
+    private ProductCategory resolveCategory(Long categoryId) {
         if (categoryId == null) {
-            throw new IllegalArgumentException(label + " ID is required");
+            throw new IllegalArgumentException("Category ID is required");
         }
-        return productCategoryRepository.findByIdAndActiveTrue(categoryId)
-                .orElseThrow(() -> new ResourceNotFoundException(label + " not found with id: " + categoryId));
+        return productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
     }
 
-    private ProductCategory resolveSubcategory(Long subcategoryId) {
+    private ProductCategory resolveSubcategory(Long subcategoryId, ProductCategory category) {
         if (subcategoryId == null) {
             return null;
         }
-        return productCategoryRepository.findByIdAndActiveTrue(subcategoryId)
+        ProductCategory subcategory = productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(subcategoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Subcategory not found with id: " + subcategoryId));
+        if (subcategory.getParent() == null || !subcategory.getParent().getId().equals(category.getId())) {
+            throw new IllegalArgumentException("Subcategory does not belong to the given category");
+        }
+        return subcategory;
     }
 
     private void applyEditableFields(
@@ -144,7 +172,8 @@ public class ProductService {
             Product entity,
             Business business,
             ProductCategory category,
-            ProductCategory subcategory
+            ProductCategory subcategory,
+            String normalizedSlug
     ) {
         entity.setBusiness(business);
         entity.setCategory(category);
@@ -157,7 +186,7 @@ public class ProductService {
             throw new IllegalArgumentException("Name is required");
         }
         entity.setName(dto.getName().trim());
-        entity.setSlug(normalize(dto.getSlug()));
+        entity.setSlug(normalizedSlug);
         entity.setDescription(dto.getDescription());
         entity.setStatus(
                 dto.getStatus() != null && !dto.getStatus().isBlank()

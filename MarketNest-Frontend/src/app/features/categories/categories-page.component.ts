@@ -1,8 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import type { ProductCategoryDto } from '../../core/models/domain';
 import { LangService } from '../../core/services/lang.service';
 import { MarketStateService } from '../../core/services/market-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+
+interface CategoryGroup {
+  root: ProductCategoryDto;
+  children: ProductCategoryDto[];
+}
 
 @Component({
   selector: 'app-categories-page',
@@ -12,6 +17,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     @let t = langSvc.t();
     @let cp = t.categoriesPage;
     @let cats = stateSvc.categories();
+    @let groups = groupedCategories();
     @let status = stateSvc.categoriesStatus();
 
     <main class="bg-palladian text-abyssal min-h-[70vh]">
@@ -84,36 +90,76 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
             </p>
           </div>
         } @else {
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            @for (cat of cats; track cat.id) {
-              @if (cat.active !== false) {
+          <div class="space-y-10">
+            @for (group of groups; track group.root.id) {
+              <div class="rounded-2xl bg-white border border-oatmeal p-5 sm:p-6 space-y-5">
                 <button
                   type="button"
-                  (click)="openCategory(cat)"
-                  class="gg-card-elevate group relative rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 aspect-[4/3]"
+                  (click)="openCategory(group.root)"
+                  class="gg-card-elevate group relative w-full rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 flex items-center justify-between gap-4 p-5 sm:p-6 min-h-[112px]"
                 >
-                  @if (cat.imageUrl) {
+                  @if (group.root.imageUrl) {
                     <img
-                      [src]="cat.imageUrl"
-                      [alt]="cat.name"
+                      [src]="group.root.imageUrl"
+                      [alt]="group.root.name"
                       referrerpolicy="no-referrer"
                       class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     />
                   }
                   <div
                     class="absolute inset-0"
-                    style="background: linear-gradient(180deg, rgba(27,38,50,0.06) 22%, rgba(27,38,50,0.88) 100%)"
+                    style="background: linear-gradient(90deg, rgba(27,38,50,0.92) 0%, rgba(27,38,50,0.55) 100%)"
                   ></div>
-                  <div class="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-2 text-palladian">
-                    <div>
-                      <h2 class="font-display font-bold text-xl leading-tight">
-                        {{ cat.name }}
-                      </h2>
-                    </div>
-                    <app-icon name="arrow-up-right" iconClass="w-4 h-4 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <div class="relative z-10 min-w-0 text-palladian">
+                    <h2 class="font-display font-bold text-2xl sm:text-3xl leading-tight truncate">
+                      {{ group.root.name }}
+                    </h2>
                   </div>
+                  <app-icon
+                    name="arrow-up-right"
+                    iconClass="relative z-10 w-5 h-5 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  />
                 </button>
-              }
+
+                @if (group.children.length > 0) {
+                  <div class="space-y-3">
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-muted">
+                      {{ cp.subcategories }}
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      @for (child of group.children; track child.id) {
+                        <button
+                          type="button"
+                          (click)="openCategory(child)"
+                          class="gg-card-elevate group relative rounded-2xl overflow-hidden text-left bg-blue-fantastic border border-oatmeal/70 aspect-[4/3]"
+                        >
+                          @if (child.imageUrl) {
+                            <img
+                              [src]="child.imageUrl"
+                              [alt]="child.name"
+                              referrerpolicy="no-referrer"
+                              class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                            />
+                          }
+                          <div
+                            class="absolute inset-0"
+                            style="background: linear-gradient(180deg, rgba(27,38,50,0.08) 22%, rgba(27,38,50,0.88) 100%)"
+                          ></div>
+                          <div class="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2 text-palladian">
+                            <h3 class="font-display font-bold text-base sm:text-lg leading-tight">
+                              {{ child.name }}
+                            </h3>
+                            <app-icon
+                              name="arrow-up-right"
+                              iconClass="w-4 h-4 text-burning-flame shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            />
+                          </div>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
             }
           </div>
         }
@@ -149,6 +195,37 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 export class CategoriesPageComponent {
   readonly langSvc = inject(LangService);
   readonly stateSvc = inject(MarketStateService);
+
+  readonly groupedCategories = computed<CategoryGroup[]>(() => {
+    const active = this.stateSvc.categories().filter((c) => c.active !== false);
+    const byOrderThenName = (a: ProductCategoryDto, b: ProductCategoryDto): number => {
+      const orderDiff =
+        (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER);
+      if (orderDiff !== 0) return orderDiff;
+      return a.name.localeCompare(b.name);
+    };
+
+    const activeIds = new Set(active.map((c) => c.id));
+    const roots: ProductCategoryDto[] = [];
+    const childrenByParent = new Map<number, ProductCategoryDto[]>();
+
+    for (const cat of active) {
+      if (cat.parentId == null || cat.parentId === cat.id || !activeIds.has(cat.parentId)) {
+        roots.push(cat);
+      } else {
+        const list = childrenByParent.get(cat.parentId) ?? [];
+        list.push(cat);
+        childrenByParent.set(cat.parentId, list);
+      }
+    }
+
+    roots.sort(byOrderThenName);
+
+    return roots.map((root) => ({
+      root,
+      children: (childrenByParent.get(root.id) ?? []).sort(byOrderThenName),
+    }));
+  });
 
   openCategory(cat: ProductCategoryDto): void {
     this.stateSvc.selectCategoryAndOpenShop(cat.slug);

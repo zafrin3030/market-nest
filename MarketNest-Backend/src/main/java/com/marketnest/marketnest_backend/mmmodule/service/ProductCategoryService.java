@@ -1,6 +1,7 @@
 package com.marketnest.marketnest_backend.mmmodule.service;
 
 import com.marketnest.marketnest_backend.mmmodule.dto.ProductCategoryDto;
+import com.marketnest.marketnest_backend.mmmodule.exception.DuplicateResourceException;
 import com.marketnest.marketnest_backend.mmmodule.exception.ResourceNotFoundException;
 import com.marketnest.marketnest_backend.mmmodule.model.ProductCategory;
 import com.marketnest.marketnest_backend.mmmodule.repository.ProductCategoryRepository;
@@ -11,11 +12,17 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
 @Service
 public class ProductCategoryService {
+
+    // Whitelist prevents arbitrary property names from reaching Sort.by(...)
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "name", "sortOrder", "createdAt", "updatedAt"
+    );
 
     private final ProductCategoryRepository productCategoryRepository;
 
@@ -32,20 +39,24 @@ public class ProductCategoryService {
     public Page<ProductCategoryDto> fetchPage(int pageNum, int limit, String sortField, String search) {
         int safePage = Math.max(pageNum, 0);
         int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
-        String safeSortField = (sortField == null || sortField.isBlank()) ? "id" : sortField.trim();
+        String trimmedSortField = (sortField == null) ? "" : sortField.trim();
+        String safeSortField = ALLOWED_SORT_FIELDS.contains(trimmedSortField) ? trimmedSortField : "id";
         Pageable pageable = PageRequest.of(safePage, safeLimit, Sort.by(safeSortField).ascending());
 
+        // SRS: active is UI toggle, deletedAt is soft delete — both must hold for visible categories
         String normalizedSearch = normalize(search);
         Page<ProductCategory> categoryPage = normalizedSearch == null
-                ? productCategoryRepository.findByActiveTrue(pageable)
-                : productCategoryRepository.findByNameContainingIgnoreCaseAndActiveTrue(normalizedSearch, pageable);
+                ? productCategoryRepository.findByActiveTrueAndDeletedAtIsNull(pageable)
+                : productCategoryRepository.findByNameContainingIgnoreCaseAndActiveTrueAndDeletedAtIsNull(
+                normalizedSearch, pageable
+        );
 
         return categoryPage.map(this::toDto);
     }
 
     @Transactional(readOnly = true)
     public ProductCategoryDto getById(Long id) {
-        ProductCategory entity = productCategoryRepository.findById(id)
+        ProductCategory entity = productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProductCategory not found with id: " + id));
         return toDto(entity);
     }
@@ -54,26 +65,34 @@ public class ProductCategoryService {
     public ProductCategoryDto create(ProductCategoryDto dto) {
         ProductCategory entity = new ProductCategory();
         ProductCategory parent = resolveParent(dto.getParentId(), null);
-        applyEditableFields(dto, entity, parent);
+        String normalizedSlug = normalize(dto.getSlug());
+        if (normalizedSlug != null && productCategoryRepository.existsBySlugAndActiveTrueAndDeletedAtIsNull(normalizedSlug)) {
+            throw new DuplicateResourceException("ProductCategory with slug already exists: " + normalizedSlug);
+        }
+        applyEditableFields(dto, entity, parent, normalizedSlug);
         ProductCategory saved = productCategoryRepository.save(entity);
         return toDto(saved);
     }
 
     @Transactional
     public ProductCategoryDto update(Long id, ProductCategoryDto dto) {
-        ProductCategory entity = productCategoryRepository.findById(id)
+        ProductCategory entity = productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProductCategory not found with id: " + id));
         ProductCategory parent = resolveParent(dto.getParentId(), id);
-        applyEditableFields(dto, entity, parent);
+        String normalizedSlug = normalize(dto.getSlug());
+        if (normalizedSlug != null && productCategoryRepository.existsBySlugAndIdNotAndActiveTrueAndDeletedAtIsNull(normalizedSlug, id)) {
+            throw new DuplicateResourceException("ProductCategory with slug already exists: " + normalizedSlug);
+        }
+        applyEditableFields(dto, entity, parent, normalizedSlug);
         ProductCategory saved = productCategoryRepository.save(entity);
         return toDto(saved);
     }
 
     @Transactional
     public void delete(Long id) {
-        ProductCategory entity = productCategoryRepository.findById(id)
+        ProductCategory entity = productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProductCategory not found with id: " + id));
-        entity.setActive(false);
+        entity.setDeletedAt(LocalDateTime.now());
         productCategoryRepository.save(entity);
     }
 
@@ -84,15 +103,16 @@ public class ProductCategoryService {
         if (currentCategoryId != null && parentId.equals(currentCategoryId)) {
             throw new IllegalArgumentException("Category cannot be its own parent");
         }
-        ProductCategory parent = productCategoryRepository.findByIdAndActiveTrue(parentId)
+        ProductCategory parent = productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(parentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Parent category not found with id: " + parentId));
 
         if (currentCategoryId != null) {
             Set<Long> visited = new HashSet<>();
             ProductCategory cursor = parent;
             while (cursor != null) {
+                // Fail loudly if existing persisted data already contains a circular parent chain
                 if (!visited.add(cursor.getId())) {
-                    break;
+                    throw new IllegalStateException("Cycle detected in category hierarchy");
                 }
                 if (cursor.getId().equals(currentCategoryId)) {
                     throw new IllegalArgumentException("Cannot assign a descendant category as parent");
@@ -103,13 +123,18 @@ public class ProductCategoryService {
         return parent;
     }
 
-    private void applyEditableFields(ProductCategoryDto dto, ProductCategory entity, ProductCategory parent) {
+    private void applyEditableFields(
+            ProductCategoryDto dto,
+            ProductCategory entity,
+            ProductCategory parent,
+            String normalizedSlug
+    ) {
         entity.setParent(parent);
         if (dto.getName() == null || dto.getName().isBlank()) {
             throw new IllegalArgumentException("Name is required");
         }
         entity.setName(dto.getName().trim());
-        entity.setSlug(normalize(dto.getSlug()));
+        entity.setSlug(normalizedSlug);
         entity.setSortOrder(dto.getSortOrder() != null ? dto.getSortOrder() : 0);
         entity.setActive(dto.getActive() != null ? dto.getActive() : Boolean.TRUE);
         entity.setImageUrl(normalize(dto.getImageUrl()));
@@ -118,7 +143,10 @@ public class ProductCategoryService {
     private ProductCategoryDto toDto(ProductCategory entity) {
         ProductCategoryDto dto = new ProductCategoryDto();
         dto.setId(entity.getId());
-        dto.setParentId(entity.getParent() != null ? entity.getParent().getId() : null);
+        ProductCategory parent = entity.getParent();
+        dto.setParentId(parent != null && parent.getDeletedAt() == null && Boolean.TRUE.equals(parent.getActive())
+                ? parent.getId()
+                : null);
         dto.setName(entity.getName());
         dto.setSlug(entity.getSlug());
         dto.setSortOrder(entity.getSortOrder());
@@ -126,6 +154,7 @@ public class ProductCategoryService {
         dto.setImageUrl(entity.getImageUrl());
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setUpdatedAt(entity.getUpdatedAt());
+        dto.setDeletedAt(entity.getDeletedAt());
         return dto;
     }
 

@@ -8,7 +8,25 @@ import { IconComponent } from '../icon/icon.component';
   standalone: true,
   imports: [IconComponent],
   template: `
-    @if (stateSvc.detailProduct(); as product) {
+    @if (stateSvc.detailProductNotFound()) {
+      <div class="fixed inset-0 z-50 bg-transparent flex items-center justify-center p-4" (click)="close()">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 text-center space-y-4 border border-hairline shadow-lg" (click)="$event.stopPropagation()">
+          <div class="w-12 h-12 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
+            <app-icon name="alert-circle" iconClass="w-6 h-6" />
+          </div>
+          <h2 class="font-display font-bold text-lg text-ink">
+            {{ langSvc.lang() === 'bn' ? 'পণ্যটি পাওয়া যায়নি' : 'Product not found' }}
+          </h2>
+          <p class="text-sm text-ink-muted">
+            {{ langSvc.lang() === 'bn' ? 'এটি মুছে ফেলা হয়েছে অথবা এর দোকান আর সক্রিয় নেই।' : 'It may have been removed or its shop is no longer active.' }}
+          </p>
+          <button type="button" (click)="close()"
+            class="px-6 py-2.5 rounded-full bg-burning-flame hover:bg-burning-flame-hover text-abyssal font-display font-bold text-sm">
+            {{ langSvc.lang() === 'bn' ? 'পণ্যে ফিরুন' : 'Back to products' }}
+          </button>
+        </div>
+      </div>
+    } @else if (stateSvc.detailProduct(); as product) {
       @let biz = stateSvc.detailBusiness();
       @let trProd = langSvc.locProduct(product);
       @let wished = stateSvc.state().wishlist.includes(product.slug);
@@ -182,5 +200,7 @@ export class ProductModalComponent {
 
   close(): void {
     this.stateSvc.detailProduct.set(null);
+    this.stateSvc.detailProductNotFound.set(false);
+    this.stateSvc.detailProductError.set(null);
   }
 }

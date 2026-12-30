@@ -84,32 +84,45 @@ export class ApiClientService {
 
   private mapBusiness(raw: Partial<BusinessDto>): BusinessDto {
     return {
+      id: raw.id ?? 0,
       name: raw.name ?? '',
       description: raw.description ?? null,
       logoUrl: raw.logoUrl ?? null,
       approvalStatus: raw.approvalStatus ?? null,
       businessStatus: raw.businessStatus ?? null,
       currencyCode: raw.currencyCode ?? null,
+      approvedByUserId: raw.approvedByUserId ?? null,
+      jurisdictionId: raw.jurisdictionId ?? null,
       createdAt: raw.createdAt ?? null,
       updatedAt: raw.updatedAt ?? null,
+      deletedAt: raw.deletedAt ?? null,
     };
   }
 
   private mapCategory(raw: Partial<ProductCategoryDto> | null | undefined): ProductCategoryDto {
     const r = raw ?? {};
     return {
-      id: r.id ?? '',
+      id: r.id ?? 0,
+      parentId: r.parentId ?? null,
       name: r.name ?? '',
       slug: r.slug ?? '',
       sortOrder: typeof r.sortOrder === 'number' ? r.sortOrder : null,
       active: typeof r.active === 'boolean' ? r.active : null,
       imageUrl: r.imageUrl ?? null,
-      parentId: r.parentId ?? null,
+      deletedAt: r.deletedAt ?? null,
     };
   }
 
   private mapProduct(raw: Partial<ProductDto>): ProductDto {
     return {
+      id: raw.id ?? 0,
+      businessId: raw.businessId ?? 0,
+      categoryId: raw.categoryId ?? 0,
+      subcategoryId: raw.subcategoryId ?? null,
+      brandId: raw.brandId ?? null,
+      unitOfMeasureId: raw.unitOfMeasureId ?? null,
+      productTypeId: raw.productTypeId ?? null,
+      taxClassId: raw.taxClassId ?? null,
       name: raw.name ?? '',
       slug: raw.slug ?? '',
       description: raw.description ?? null,
@@ -119,22 +132,25 @@ export class ApiClientService {
       complianceStatus: raw.complianceStatus ?? null,
       createdAt: raw.createdAt ?? null,
       updatedAt: raw.updatedAt ?? null,
+      deletedAt: raw.deletedAt ?? null,
     };
   }
 
   // --- Public Marketplace APIs (step-by-step backend rollout) ---
 
   getBusinesses(params?: {
-    q?: string;
+    search?: string;
     promoted?: boolean;
     page?: number;
     size?: number;
+    sortField?: string;
   }): Observable<BusinessDto[]> {
     let httpParams = new HttpParams();
-    if (params?.q) httpParams = httpParams.set('q', params.q);
+    if (params?.search) httpParams = httpParams.set('search', params.search);
     if (params?.promoted !== undefined) httpParams = httpParams.set('promoted', String(params.promoted));
     if (params?.page !== undefined) httpParams = httpParams.set('page', String(params.page));
     if (params?.size !== undefined) httpParams = httpParams.set('size', String(params.size));
+    if (params?.sortField) httpParams = httpParams.set('sortField', params.sortField);
 
     return this.http
       .get<ApiEnvelope<PageEnvelope<BusinessDto> | BusinessDto[]> | BusinessDto[]>(
@@ -144,10 +160,24 @@ export class ApiClientService {
       .pipe(map((res) => this.unwrapList<BusinessDto>(res).map((item) => this.mapBusiness(item))));
   }
 
-  getCategories(): Observable<ProductCategoryDto[]> {
+  getCategories(params?: {
+    search?: string;
+    page?: number;
+    size?: number;
+    sortField?: string;
+  }): Observable<ProductCategoryDto[]> {
+    let httpParams = new HttpParams();
+    if (params?.search) httpParams = httpParams.set('search', params.search);
+    if (params?.page !== undefined) httpParams = httpParams.set('page', String(params.page));
+    if (params?.size !== undefined) httpParams = httpParams.set('size', String(params.size));
+    if (params?.sortField) httpParams = httpParams.set('sortField', params.sortField);
+
+    const options = httpParams.keys().length > 0 ? { params: httpParams } : {};
+
     return this.http
       .get<ProductCategoryDto[] | ApiEnvelope<PageEnvelope<ProductCategoryDto> | ProductCategoryDto[]> | PageEnvelope<ProductCategoryDto> | null>(
-        `${this.baseUrl}${API_CONFIG.endpoints.categories}`
+        `${this.baseUrl}${API_CONFIG.endpoints.categories}`,
+        options
       )
       .pipe(
         map((res) => {
@@ -159,20 +189,24 @@ export class ApiClientService {
   }
 
   getProducts(params?: {
-    q?: string;
+    search?: string;
     category?: string;
+    businessId?: number;
+    visible?: boolean;
     bestSelling?: boolean;
     bestDeal?: boolean;
-    sort?: string;
+    sortField?: string;
     page?: number;
     size?: number;
   }): Observable<ProductDto[]> {
     let httpParams = new HttpParams();
-    if (params?.q) httpParams = httpParams.set('q', params.q);
+    if (params?.search) httpParams = httpParams.set('search', params.search);
     if (params?.category && params.category !== 'all') httpParams = httpParams.set('category', params.category);
+    if (params?.businessId !== undefined) httpParams = httpParams.set('businessId', String(params.businessId));
+    if (params?.visible !== undefined) httpParams = httpParams.set('visible', String(params.visible));
     if (params?.bestSelling !== undefined) httpParams = httpParams.set('bestSelling', String(params.bestSelling));
     if (params?.bestDeal !== undefined) httpParams = httpParams.set('bestDeal', String(params.bestDeal));
-    if (params?.sort) httpParams = httpParams.set('sort', params.sort);
+    if (params?.sortField) httpParams = httpParams.set('sortField', params.sortField);
     if (params?.page !== undefined) httpParams = httpParams.set('page', String(params.page));
     if (params?.size !== undefined) httpParams = httpParams.set('size', String(params.size));
 
@@ -184,10 +218,10 @@ export class ApiClientService {
       .pipe(map((res) => this.unwrapList<ProductDto>(res).map((item) => this.mapProduct(item))));
   }
 
-  getProductDetail(slug: string): Observable<ProductDto> {
+  getProductDetail(id: number): Observable<ProductDto> {
     return this.http
       .get<ApiEnvelope<ProductDto> | ProductDto>(
-        `${this.baseUrl}${API_CONFIG.endpoints.products}/${encodeURIComponent(slug)}`
+        `${this.baseUrl}${API_CONFIG.endpoints.products}/${id}`
       )
       .pipe(map((res) => this.mapProduct(this.unwrapData<ProductDto>(res))));
   }

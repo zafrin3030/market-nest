@@ -289,6 +289,7 @@ export const STATUS_BN_MAP: Record<string, string> = {
   PENDING_ADMIN: 'অ্যাডমিন রিভিউ বাকি',
   PENDING_SUPER_ADMIN: 'সুপার অ্যাডমিন অনুমোদন বাকি',
   ACTIVE: 'সক্রিয়',
+  INACTIVE: 'অপেক্ষমাণ',
   REJECTED: 'প্রত্যাখ্যাত',
   NORMAL: 'সাধারণ',
   HIGH_RISK: 'উচ্চ ঝুঁকি',
@@ -451,6 +452,7 @@ export const COPY = {
       visit: 'Visit shop',
       branches: 'branches',
       branch: 'location',
+      pendingApproval: 'Pending approval',
     },
     categories: {
       kicker: 'All Categories',
@@ -563,6 +565,7 @@ export const COPY = {
       ctaDesc: 'Browse the full verified vendor directory to filter by delivery area and storefront.',
       exploreShops: 'Explore Shops',
       viewAllProducts: 'Browse All Products',
+      subcategories: 'Subcategories',
     },
     aboutPage: {
       backToMarketplace: 'Back to Marketplace',
@@ -636,6 +639,7 @@ export const COPY = {
     },
     catalog: {
       vendorsTitle: 'Verified Marketplace Vendors',
+      pendingApproval: 'Pending approval',
       vendorsSubArea: 'Showing shops delivering to',
       vendorsSubAll: 'Filter by your delivery area so you only browse vendors serving your location.',
       allAreas: 'All Areas',
@@ -1192,6 +1196,7 @@ export const COPY = {
       visit: 'শপে যান',
       branches: 'টি ব্রাঞ্চ',
       branch: 'টি লোকেশন',
+      pendingApproval: 'অনুমোদন অপেক্ষমাণ',
     },
     categories: {
       kicker: 'সব ক্যাটাগরি',
@@ -1304,6 +1309,7 @@ export const COPY = {
       ctaDesc: 'আপনার এলাকার ডেলিভারি জোন অনুযায়ী শপ দেখতে সম্পূর্ণ শপ ডিরেক্টরি দেখুন।',
       exploreShops: 'শপসমূহ দেখুন',
       viewAllProducts: 'সব পণ্য দেখুন',
+      subcategories: 'উপ-ক্যাটাগরি',
     },
     aboutPage: {
       backToMarketplace: 'মার্কেটপ্লেসে ফিরুন',
@@ -1377,6 +1383,7 @@ export const COPY = {
     },
     catalog: {
       vendorsTitle: 'যাচাইকৃত মার্কেটপ্লেস শপসমূহ',
+      pendingApproval: 'অনুমোদন অপেক্ষমাণ',
       vendorsSubArea: 'ডেলিভারি দেওয়া হচ্ছে:',
       vendorsSubAll: 'আপনার এলাকার শপগুলো দেখতে ডেলিভারি জোন অনুযায়ী ফিল্টার করুন।',
       allAreas: 'সব এলাকা',

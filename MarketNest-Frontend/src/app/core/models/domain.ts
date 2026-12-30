@@ -48,35 +48,48 @@ export type CategoryId =
   | 'fruits'
   | 'services';
 
-/** Real backend DTO for `/api/v1/businesses` (no id field). Tracked by `name`. */
+/** Real backend DTO for `/api/v1/businesses`. */
 export interface BusinessDto {
+  id: number;
   name: string;
   description?: string | null;
   logoUrl?: string | null;
   approvalStatus?: string | null;
   businessStatus?: string | null;
   currencyCode?: string | null;
+  approvedByUserId?: number | null;
+  jurisdictionId?: number | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  deletedAt?: string | null;
 }
 
 export type Business = BusinessDto;
 
 /** Real backend DTO for `/api/v1/product-categories`. */
 export interface ProductCategoryDto {
-  id: number | string;
+  id: number;
+  parentId?: number | null;
   name: string;
   slug: string;
   sortOrder?: number | null;
   active?: boolean | null;
   imageUrl?: string | null;
-  parentId?: number | string | null;
+  deletedAt?: string | null;
 }
 
 export type ProductCategory = ProductCategoryDto;
 
-/** Real backend DTO for `/api/v1/products` (no id field). Tracked by `slug`. */
+/** Real backend DTO for `/api/v1/products`. */
 export interface ProductDto {
+  id: number;
+  businessId: number;
+  categoryId: number;
+  subcategoryId?: number | null;
+  brandId?: number | null;
+  unitOfMeasureId?: number | null;
+  productTypeId?: number | null;
+  taxClassId?: number | null;
   name: string;
   slug: string;
   description?: string | null;
@@ -86,6 +99,7 @@ export interface ProductDto {
   complianceStatus?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  deletedAt?: string | null;
 }
 
 export type Product = ProductDto;
