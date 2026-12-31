@@ -14,7 +14,8 @@ import { COPY } from '../../core/i18n/i18n';
 import { LangService } from '../../core/services/lang.service';
 import { MarketStateService } from '../../core/services/market-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { getCategoryVisual } from '../../shared/utils/category-visuals';
+import { TiltCardDirective } from '../../shared/directives/tilt-card.directive';
+import { getCategorySubtitle, getCategoryVisual } from '../../shared/utils/category-visuals';
 
 export type CatKey = keyof typeof COPY.en.catLabels;
 
@@ -34,7 +35,7 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
 @Component({
   selector: 'app-storefront',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, TiltCardDirective],
   template: `
     @let t = langSvc.t();
     @let lang = langSvc.lang();
@@ -301,27 +302,22 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
         }
       </section>
 
-      <!-- 3. CATEGORIES SECTION (Redesigned editorial department showcase) -->
+      <!-- 3. CATEGORIES SECTION (Compact warm-white cards matching approved Category example) -->
       <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28 scroll-mt-20">
-        <div class="gg-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10 pb-6 border-b border-oatmeal/75">
+        <div class="gg-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div class="max-w-2xl">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-truffle-trouble mb-2.5">
-              {{ t.categories.kicker }}
-              @if (cats.length > 0) {
-                <span aria-hidden="true" class="mx-2 text-oatmeal">·</span>
-                <span class="tabular-nums text-slate-muted font-medium normal-case tracking-normal">
-                  {{ langSvc.fmtNum(cats.length) }} {{ t.catalog.departmentsLabel }}
-                </span>
-              }
+            <p class="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D9822B] mb-2.5">
+              <span class="w-6 h-px bg-burning-flame" aria-hidden="true"></span>
+              <span>{{ t.categories.kicker }}</span>
             </p>
-            <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-[42px] leading-[1.08] tracking-[-0.03em] text-abyssal" style="text-wrap: balance">
+            <h2 class="font-display font-bold text-3xl sm:text-4xl leading-[1.08] tracking-[-0.03em] text-abyssal" style="text-wrap: balance">
               {{ t.categories.title }}
             </h2>
           </div>
           <button
             type="button"
             (click)="stateSvc.openAllCategories()"
-            class="group inline-flex items-center gap-2 text-sm font-semibold text-abyssal hover:text-truffle-trouble transition-colors whitespace-nowrap shrink-0 pb-1 border-b border-abyssal/30 hover:border-truffle-trouble"
+            class="group inline-flex items-center gap-2 text-sm font-semibold text-abyssal hover:text-truffle-trouble transition-colors whitespace-nowrap shrink-0 pb-1 border-b border-abyssal/25 hover:border-truffle-trouble"
           >
             <span>{{ t.categories.viewAll }}</span>
             <app-icon name="arrow-right" iconClass="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -329,40 +325,40 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
         </div>
 
         @if (catStatus === 'loading' || catStatus === 'idle') {
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             @for (s of [0, 1, 2, 3]; track s) {
-              <div class="rounded-2xl border border-oatmeal/60 bg-warm-surface/90 aspect-[4/3] p-5 flex flex-col justify-between animate-pulse">
-                <div class="w-11 h-11 rounded-xl bg-oatmeal/45"></div>
-                <div class="space-y-2">
-                  <div class="h-5 w-2/3 rounded bg-oatmeal/50"></div>
-                  <div class="h-3 w-1/3 rounded bg-oatmeal/40"></div>
+              <div class="rounded-2xl border border-[#E7DFD2] bg-[#FCF9F4] p-2.5 animate-pulse">
+                <div class="h-28 rounded-xl bg-warm-surface/80"></div>
+                <div class="px-1.5 pt-3 pb-1.5 space-y-1.5">
+                  <div class="h-4 w-2/3 rounded bg-warm-surface"></div>
+                  <div class="h-3 w-full rounded bg-warm-surface/70"></div>
                 </div>
               </div>
             }
           </div>
         } @else if (catStatus === 'error') {
-          <div class="rounded-2xl border border-oatmeal bg-white p-10 sm:p-12 text-center space-y-3">
-            <div class="w-12 h-12 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
+          <div class="rounded-2xl border border-[#E7DFD2] bg-[#FCF9F4] p-10 text-center space-y-3">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
               <app-icon name="alert-circle" iconClass="w-5 h-5" />
             </div>
-            <h3 class="font-display font-bold text-xl text-abyssal">
+            <h3 class="font-display font-bold text-lg text-abyssal">
               {{ t.states.errorCategoriesTitle }}
             </h3>
             <p class="text-sm text-slate-muted max-w-lg mx-auto">{{ t.states.errorDesc }}</p>
             <button
               type="button"
               (click)="stateSvc.loadCategories()"
-              class="mt-1 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-abyssal hover:bg-burning-flame text-palladian hover:text-abyssal text-xs font-semibold transition-colors"
+              class="mt-1 inline-flex items-center gap-2 px-5 py-2 rounded-full bg-abyssal hover:bg-burning-flame text-palladian hover:text-abyssal text-xs font-semibold transition-colors"
             >
               <span>{{ t.states.retry }}</span>
             </button>
           </div>
         } @else if (cats.length === 0) {
-          <div class="rounded-2xl border border-oatmeal bg-white p-10 sm:p-12 text-center space-y-2">
-            <div class="w-12 h-12 mx-auto rounded-full bg-warm-surface text-blue-fantastic flex items-center justify-center mb-1">
+          <div class="rounded-2xl border border-[#E7DFD2] bg-[#FCF9F4] p-10 text-center space-y-2">
+            <div class="w-11 h-11 mx-auto rounded-full bg-warm-surface text-blue-fantastic flex items-center justify-center mb-1">
               <app-icon name="grid" iconClass="w-5 h-5" />
             </div>
-            <h3 class="font-display font-bold text-xl text-abyssal">
+            <h3 class="font-display font-bold text-lg text-abyssal">
               {{ t.states.emptyCategoriesTitle }}
             </h3>
             <p class="text-sm text-slate-muted max-w-lg mx-auto">
@@ -370,57 +366,57 @@ const HERO_COLLAGE_RIGHT: { key: CatKey; image: string; aspect: string }[] = [
             </p>
           </div>
         } @else {
-          <div [class]="getCategoryGridClass(cats.length)">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             @for (cat of cats; track cat.id; let idx = $index) {
               @if (cat.active !== false) {
                 @let vis = getCatVisual(cat, idx);
-                @let subCount = getSubcategoryCount(cat.id);
-                @let spanClass = getCategoryCardSpan(cats.length, idx);
                 <button
                   type="button"
+                  appTiltCard
+                  [tiltMax]="4"
                   (click)="openBackendCategory(cat)"
-                  [style.transition-delay]="(idx % 4) * 50 + 'ms'"
-                  [style.background]="vis.gradient"
-                  [class]="'gg-reveal gg-card-elevate group relative rounded-2xl overflow-hidden text-left border border-abyssal/10 ' + spanClass + (spanClass.includes('col-span-6') || spanClass.includes('col-span-2') ? ' aspect-[16/9] sm:aspect-auto sm:min-h-[250px]' : ' aspect-[4/3] min-h-[210px]')"
+                  [style.animation-delay]="(idx % 8) * 55 + 'ms'"
+                  class="mn-stagger group rounded-[20px] bg-[#FCF9F4] border border-[#E7DFD2] hover:border-burning-flame/70 p-2.5 text-left flex flex-col overflow-hidden"
                 >
-                  @if (cat.imageUrl) {
-                    <img
-                      [src]="cat.imageUrl"
-                      [alt]="cat.name"
-                      referrerpolicy="no-referrer"
-                      class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                    />
-                    <div
-                      class="absolute inset-0 pointer-events-none"
-                      style="background: linear-gradient(180deg, rgba(27,38,50,0.18) 0%, rgba(27,38,50,0.88) 100%)"
-                    ></div>
-                  } @else {
-                    <div class="absolute inset-0 pointer-events-none" [style.background]="vis.accentGlow"></div>
-                    <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full border border-palladian/10 pointer-events-none transition-transform duration-500 group-hover:scale-110"></div>
-                    <div class="absolute -right-2 -top-2 w-20 h-20 rounded-full border border-burning-flame/15 pointer-events-none"></div>
-                    <div class="relative z-10 p-5 sm:p-6 flex items-center justify-between">
-                      <span class="w-11 h-11 rounded-xl bg-palladian/12 border border-palladian/20 backdrop-blur-sm flex items-center justify-center text-burning-flame transition-transform duration-300 group-hover:scale-105">
-                        <app-icon [name]="vis.icon" iconClass="w-5 h-5" [strokeWidth]="1.75" />
-                      </span>
-                    </div>
-                  }
+                  <div class="mn-tilt-shine" aria-hidden="true"></div>
 
-                  <div class="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex items-end justify-between gap-3 text-palladian">
+                  <div
+                    class="relative h-28 sm:h-32 w-full rounded-[14px] overflow-hidden flex items-center justify-center"
+                    [style.background]="vis.softWash"
+                  >
+                    @if (cat.imageUrl) {
+                      <img
+                        [src]="cat.imageUrl"
+                        [alt]="cat.name"
+                        referrerpolicy="no-referrer"
+                        class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+                    } @else {
+                      <div
+                        class="w-24 h-24 rounded-full opacity-90 blur-[1px] transition-transform duration-500 group-hover:scale-110"
+                        [style.background]="vis.blobColor"
+                      ></div>
+                      <span
+                        class="absolute w-12 h-12 rounded-2xl shadow-[0_8px_20px_-8px_rgba(27,38,50,0.18)] border border-white/80 flex items-center justify-center transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110"
+                        [style.background]="vis.iconBg"
+                        [style.color]="vis.iconColor"
+                      >
+                        <app-icon [name]="vis.icon" iconClass="w-6 h-6" [strokeWidth]="1.7" />
+                      </span>
+                    }
+                  </div>
+
+                  <div class="px-1.5 pt-3 pb-1.5 flex items-center justify-between gap-2.5 w-full">
                     <div class="min-w-0">
-                      <h3 [class]="'font-display font-bold leading-tight tracking-[-0.02em] text-palladian truncate ' + (spanClass.includes('col-span-6') || spanClass.includes('col-span-2') ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl')">
+                      <h3 class="font-display font-bold text-[15px] text-abyssal leading-snug group-hover:text-truffle-trouble transition-colors truncate">
                         {{ cat.name }}
                       </h3>
-                      <p class="mt-1.5 text-xs text-palladian/75 tabular-nums">
-                        @if (subCount > 0) {
-                          {{ langSvc.fmtNum(subCount) }}
-                          {{ subCount === 1 ? t.categoriesPage.subcategorySingular : t.categoriesPage.subcategoryPlural }}
-                        } @else {
-                          {{ t.categoriesPage.directProductsHint }}
-                        }
+                      <p class="mt-0.5 text-[11.5px] text-slate-muted leading-snug line-clamp-1">
+                        {{ getCatSubtitle(cat) }}
                       </p>
                     </div>
-                    <span class="w-9 h-9 rounded-full bg-palladian/12 border border-palladian/20 group-hover:bg-burning-flame group-hover:border-burning-flame text-palladian group-hover:text-abyssal flex items-center justify-center shrink-0 transition-all duration-200">
-                      <app-icon name="arrow-up-right" iconClass="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <span class="w-8 h-8 rounded-full border border-[#DFD6C7] bg-white group-hover:bg-burning-flame group-hover:border-burning-flame text-abyssal flex items-center justify-center shrink-0 transition-all duration-200">
+                      <app-icon name="arrow-right" iconClass="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                     </span>
                   </div>
                 </button>
@@ -746,30 +742,8 @@ export class StorefrontComponent implements AfterViewInit, OnDestroy {
     return getCategoryVisual(cat.name, cat.slug, idx);
   }
 
-  getSubcategoryCount(parentId: number): number {
-    const node = this.stateSvc.findCategoryNodeById(parentId);
-    if (node) return node.children.length;
-    return this.stateSvc
-      .categories()
-      .filter((c) => c.active !== false && c.parentId === parentId && c.id !== parentId).length;
-  }
-
-  getCategoryGridClass(count: number): string {
-    if (count === 1) return 'grid grid-cols-1 max-w-2xl gap-5';
-    if (count === 2) return 'grid grid-cols-1 sm:grid-cols-2 gap-5';
-    if (count === 3 || count === 6) return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
-    if (count === 5) return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5';
-    return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5';
-  }
-
-  getCategoryCardSpan(count: number, idx: number): string {
-    if (count === 5) {
-      return idx < 2 ? 'lg:col-span-6' : 'lg:col-span-4';
-    }
-    if (count === 7 && idx === 0) {
-      return 'sm:col-span-2 lg:col-span-2';
-    }
-    return '';
+  getCatSubtitle(cat: ProductCategoryDto): string {
+    return getCategorySubtitle(cat.name, cat.slug, this.langSvc.lang());
   }
 
   getActiveVoice(t: ReturnType<LangService['t']>) {
