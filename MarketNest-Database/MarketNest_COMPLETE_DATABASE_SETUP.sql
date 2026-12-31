@@ -2570,6 +2570,7 @@ CREATE TABLE `product_categories` (
  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT 'Audit/optimistic-lock column retained',
  `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT 'Audit/optimistic-lock column retained',
  `version` INT NOT NULL DEFAULT 0 COMMENT 'Audit/optimistic-lock column retained',
+ `deleted_at` DATETIME(6) NULL COMMENT 'Stage 2 decision-driven; added 2026-12-31 for soft-delete parity',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_product_categories_slug` (`slug`),
   KEY `idx_product_categories_parent_id` (`parent_id`),
