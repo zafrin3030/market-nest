@@ -1,5 +1,6 @@
 package com.marketnest.marketnest_backend.mmmodule.controller;
 
+import com.marketnest.marketnest_backend.mmmodule.dto.CategoryTreeDto;
 import com.marketnest.marketnest_backend.mmmodule.dto.ProductCategoryDto;
 import com.marketnest.marketnest_backend.mmmodule.service.ProductCategoryService;
 import org.springframework.data.domain.Page;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/product-categories")
@@ -39,6 +42,11 @@ public class ProductCategoryController {
     ) {
         // promoted, bestSelling, category, shopSlug, and bestDeal are accepted for frontend compatibility and ignored.
         return ResponseEntity.ok(productCategoryService.fetchPage(page, size, sortField, search));
+    }
+
+    @GetMapping("/tree")
+    public ResponseEntity<List<CategoryTreeDto>> getTree() {
+        return ResponseEntity.ok(productCategoryService.getTree());
     }
 
     @GetMapping("/{id}")

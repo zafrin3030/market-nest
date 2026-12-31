@@ -31,6 +31,7 @@ public class ProductController {
             @RequestParam(required = false) Boolean bestSelling,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long businessId,
             @RequestParam(required = false) Boolean visible,
             @RequestParam(required = false) String shopSlug,
@@ -41,7 +42,7 @@ public class ProductController {
     ) {
         // promoted, bestSelling, shopSlug, and bestDeal are accepted for frontend compatibility and ignored.
         return ResponseEntity.ok(
-                productService.fetchPage(page, size, sortField, search, category, businessId, visible)
+                productService.fetchPage(page, size, sortField, search, category, categoryId, businessId, visible)
         );
     }
 

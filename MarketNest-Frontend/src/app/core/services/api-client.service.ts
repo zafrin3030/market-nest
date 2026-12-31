@@ -6,6 +6,7 @@ import type {
   AuthUser,
   BusinessApplication,
   BusinessDto,
+  CategoryTreeNode,
   CustomerOrder,
   ProductCategoryDto,
   ProductDto,
@@ -113,6 +114,20 @@ export class ApiClientService {
     };
   }
 
+  private mapCategoryTreeNode(raw: Partial<CategoryTreeNode> | null | undefined): CategoryTreeNode {
+    const r = raw ?? {};
+    const rawChildren = Array.isArray(r.children) ? r.children : [];
+    return {
+      id: r.id ?? 0,
+      name: r.name ?? '',
+      slug: r.slug ?? '',
+      parentId: r.parentId ?? null,
+      sortOrder: typeof r.sortOrder === 'number' ? r.sortOrder : null,
+      active: typeof r.active === 'boolean' ? r.active : null,
+      children: rawChildren.map((child) => this.mapCategoryTreeNode(child)),
+    };
+  }
+
   private mapProduct(raw: Partial<ProductDto>): ProductDto {
     return {
       id: raw.id ?? 0,
@@ -188,9 +203,24 @@ export class ApiClientService {
       );
   }
 
+  getCategoryTree(): Observable<CategoryTreeNode[]> {
+    return this.http
+      .get<CategoryTreeNode[] | ApiEnvelope<CategoryTreeNode[]> | null>(
+        `${this.baseUrl}${API_CONFIG.endpoints.categories}/tree`
+      )
+      .pipe(
+        map((res) => {
+          if (!res) return [];
+          const list = Array.isArray(res) ? res : this.unwrapList<CategoryTreeNode>(res);
+          return list.map((node) => this.mapCategoryTreeNode(node));
+        })
+      );
+  }
+
   getProducts(params?: {
     search?: string;
     category?: string;
+    categoryId?: number;
     businessId?: number;
     visible?: boolean;
     bestSelling?: boolean;
@@ -202,6 +232,7 @@ export class ApiClientService {
     let httpParams = new HttpParams();
     if (params?.search) httpParams = httpParams.set('search', params.search);
     if (params?.category && params.category !== 'all') httpParams = httpParams.set('category', params.category);
+    if (params?.categoryId !== undefined) httpParams = httpParams.set('categoryId', String(params.categoryId));
     if (params?.businessId !== undefined) httpParams = httpParams.set('businessId', String(params.businessId));
     if (params?.visible !== undefined) httpParams = httpParams.set('visible', String(params.visible));
     if (params?.bestSelling !== undefined) httpParams = httpParams.set('bestSelling', String(params.bestSelling));

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,6 +51,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                     "AND p.category.deletedAt IS NULL " +
                     "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) " +
                     "AND (:category IS NULL OR LOWER(p.category.name) LIKE LOWER(CONCAT('%', :category, '%'))) " +
+                    "AND (:hasCategoryIds = false OR p.category.id IN :categoryIds OR p.subcategory.id IN :categoryIds) " +
                     "AND (:businessId IS NULL OR p.business.id = :businessId) " +
                     "AND (:visible IS NULL OR p.visible = :visible)",
             countQuery = "SELECT COUNT(p) FROM Product p " +
@@ -58,12 +60,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                     "AND p.category.deletedAt IS NULL " +
                     "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))) " +
                     "AND (:category IS NULL OR LOWER(p.category.name) LIKE LOWER(CONCAT('%', :category, '%'))) " +
+                    "AND (:hasCategoryIds = false OR p.category.id IN :categoryIds OR p.subcategory.id IN :categoryIds) " +
                     "AND (:businessId IS NULL OR p.business.id = :businessId) " +
                     "AND (:visible IS NULL OR p.visible = :visible)"
     )
     Page<Product> searchProducts(
             @Param("search") String search,
             @Param("category") String category,
+            @Param("categoryIds") Collection<Long> categoryIds,
+            @Param("hasCategoryIds") boolean hasCategoryIds,
             @Param("businessId") Long businessId,
             @Param("visible") Boolean visible,
             Pageable pageable

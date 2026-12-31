@@ -14,6 +14,7 @@ import type {
   BusinessApplication,
   CartItem,
   CategoryId,
+  CategoryTreeNode,
   CodRecord,
   Coupon,
   CustomerOrder,
@@ -95,8 +96,10 @@ export class MarketStateService {
 
   // Backend resource signals (step-by-step backend rollout)
   readonly categories = signal<ProductCategory[]>([]);
+  readonly categoryTree = signal<CategoryTreeNode[]>([]);
   readonly businessesStatus = signal<LoadStatus>('idle');
   readonly categoriesStatus = signal<LoadStatus>('idle');
+  readonly categoryTreeStatus = signal<LoadStatus>('idle');
   readonly productsStatus = signal<LoadStatus>('idle');
   readonly businessesError = signal<string | null>(null);
   readonly categoriesError = signal<string | null>(null);
@@ -108,6 +111,13 @@ export class MarketStateService {
   // UI / modal state signals
   readonly searchQuery = signal<string>('');
   readonly selectedCategory = signal<CategoryId | string>('all');
+  readonly selectedCategoryId = signal<number | null>(null);
+  readonly activeCategoryNodeId = signal<number | null>(null);
+  readonly categoryViewMode = signal<'all' | 'subcategories' | 'products'>('all');
+  readonly categoryProducts = signal<Product[]>([]);
+  readonly categoryProductsStatus = signal<LoadStatus>('idle');
+  readonly categoryProductsError = signal<string | null>(null);
+  private categoryProductsReqId = 0;
   readonly selectedBusinessId = signal<string | 'all'>('all');
   readonly detailProduct = signal<Product | null>(null);
   readonly detailProductNotFound = signal<boolean>(false);
@@ -155,8 +165,49 @@ export class MarketStateService {
     return st.orders.filter((o) => o.customerUserId === st.user?.id);
   });
 
-  /** ProductDto does not include a business FK yet. */
-  readonly detailBusiness = computed<Business | undefined>(() => undefined);
+  /** ProductDto does not include a business FK detail endpoint yet — map from loaded `/businesses`. */
+  readonly businessById = computed<Map<number, Business>>(() => {
+    const map = new Map<number, Business>();
+    for (const biz of this.stateSignal().businesses) {
+      map.set(biz.id, biz);
+    }
+    return map;
+  });
+
+  readonly categoryById = computed<Map<number, ProductCategory>>(() => {
+    const map = new Map<number, ProductCategory>();
+    for (const cat of this.categories()) {
+      map.set(cat.id, cat);
+    }
+    return map;
+  });
+
+  readonly detailBusiness = computed<Business | undefined>(() => {
+    const p = this.detailProduct();
+    if (!p) return undefined;
+    return this.businessById().get(p.businessId);
+  });
+
+  getBusinessName(businessId: number | undefined | null): string | undefined {
+    if (businessId == null) return undefined;
+    return this.businessById().get(businessId)?.name;
+  }
+
+  getCategoryName(categoryId: number | undefined | null): string | undefined {
+    if (categoryId == null) return undefined;
+    return this.categoryById().get(categoryId)?.name;
+  }
+
+  countVisibleProductsForBusiness(businessId: number): number {
+    return this.visibleProducts().filter((p) => p.businessId === businessId).length;
+  }
+
+  countVisibleProductsForCategory(categoryId: number): number {
+    const allowed = this.descendantCategoryIds(categoryId);
+    return this.visibleProducts().filter(
+      (p) => allowed.has(p.categoryId) || (p.subcategoryId != null && allowed.has(p.subcategoryId))
+    ).length;
+  }
 
   constructor() {
     this.refreshMarketplace();
@@ -180,6 +231,7 @@ export class MarketStateService {
   refreshMarketplace(): void {
     this.loadBusinesses();
     this.loadCategories();
+    this.loadCategoryTree();
     this.loadProducts();
   }
 
@@ -219,6 +271,22 @@ export class MarketStateService {
         this.categories.set([]);
         this.categoriesError.set(this.formatApiError(err, API_CONFIG.endpoints.categories));
         this.categoriesStatus.set('error');
+      },
+    });
+  }
+
+  loadCategoryTree(): void {
+    this.categoryTreeStatus.set('loading');
+    this.apiClient.getCategoryTree().subscribe({
+      next: (list) => {
+        const items = Array.isArray(list) ? list : [];
+        this.categoryTree.set(items);
+        this.categoryTreeStatus.set(items.length > 0 ? 'loaded' : 'empty');
+      },
+      error: (err) => {
+        this.categoryTree.set([]);
+        this.formatApiError(err, `${API_CONFIG.endpoints.categories}/tree`);
+        this.categoryTreeStatus.set('error');
       },
     });
   }
@@ -315,8 +383,193 @@ export class MarketStateService {
 
   selectCategoryAndOpenShop(cat: CategoryId | string): void {
     this.selectedCategory.set(cat);
+    if (!cat || cat === 'all') {
+      this.selectedCategoryId.set(null);
+    } else {
+      const matched = this.categories().find((c) => c.slug === cat);
+      this.selectedCategoryId.set(matched ? matched.id : null);
+    }
     void this.router.navigateByUrl('/shop');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  openAllCategories(): void {
+    this.activeCategoryNodeId.set(null);
+    this.categoryViewMode.set('all');
+    this.categoryProducts.set([]);
+    this.categoryProductsStatus.set('idle');
+    this.categoryProductsError.set(null);
+    void this.router.navigateByUrl('/categories');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  openCategoryInCategories(target: { id: number; slug: string; name?: string } | CategoryTreeNode): void {
+    const resolved = this.findCategoryNodeById(target.id);
+    const hasChildren = resolved ? resolved.children.length > 0 : this.hasFlatChildren(target.id);
+    this.selectedCategory.set(resolved?.slug ?? target.slug);
+    this.selectedCategoryId.set(resolved?.id ?? target.id);
+    this.activeCategoryNodeId.set(resolved?.id ?? target.id);
+    if (hasChildren) {
+      this.categoryViewMode.set('subcategories');
+    } else {
+      this.categoryViewMode.set('products');
+      this.loadCategoryProducts(resolved?.id ?? target.id);
+    }
+    void this.router.navigateByUrl('/categories');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  openCategoryProducts(target: { id: number; slug: string }): void {
+    const resolved = this.findCategoryNodeById(target.id);
+    this.selectedCategory.set(resolved?.slug ?? target.slug);
+    this.selectedCategoryId.set(resolved?.id ?? target.id);
+    this.activeCategoryNodeId.set(resolved?.id ?? target.id);
+    this.categoryViewMode.set('products');
+    this.loadCategoryProducts(resolved?.id ?? target.id);
+    void this.router.navigateByUrl('/categories');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  loadCategoryProducts(categoryId: number): void {
+    const reqId = ++this.categoryProductsReqId;
+    this.categoryProductsStatus.set('loading');
+    this.categoryProductsError.set(null);
+    this.apiClient.getProducts({ categoryId }).subscribe({
+      next: (list) => {
+        if (reqId !== this.categoryProductsReqId) return;
+        const items = Array.isArray(list) ? list : [];
+        this.categoryProducts.set(items);
+        const hasVisible = items.some((p) => p.visible !== false);
+        this.categoryProductsStatus.set(hasVisible ? 'loaded' : 'empty');
+      },
+      error: (err) => {
+        if (reqId !== this.categoryProductsReqId) return;
+        this.categoryProducts.set([]);
+        this.categoryProductsError.set(this.formatApiError(err, API_CONFIG.endpoints.products));
+        this.categoryProductsStatus.set('error');
+      },
+    });
+  }
+
+  findCategoryNodeById(targetId: number): CategoryTreeNode | null {
+    return this.findCategoryNode(this.categoryTree(), targetId);
+  }
+
+  findCategoryPath(targetId: number): CategoryTreeNode[] {
+    const treePath: CategoryTreeNode[] = [];
+    if (this.collectCategoryPath(this.categoryTree(), targetId, treePath)) {
+      return treePath;
+    }
+    const flat = this.categories().filter((c) => c.active !== false);
+    const byId = new Map(flat.map((c) => [c.id, c]));
+    const chain: CategoryTreeNode[] = [];
+    const seen = new Set<number>();
+    let cursor = byId.get(targetId);
+    while (cursor && !seen.has(cursor.id)) {
+      seen.add(cursor.id);
+      chain.unshift({
+        id: cursor.id,
+        name: cursor.name,
+        slug: cursor.slug,
+        parentId: cursor.parentId ?? null,
+        sortOrder: cursor.sortOrder ?? null,
+        active: cursor.active ?? null,
+        children: [],
+      });
+      cursor = cursor.parentId != null ? byId.get(cursor.parentId) : undefined;
+    }
+    return chain;
+  }
+
+  selectCategoryNodeAndOpenShop(node: CategoryTreeNode): void {
+    this.selectedCategory.set(node.slug);
+    this.selectedCategoryId.set(node.id);
+    this.productsStatus.set('loading');
+    this.productsError.set(null);
+    this.apiClient.getProducts({ categoryId: node.id }).subscribe({
+      next: (list) => {
+        const items = Array.isArray(list) ? list : [];
+        this.updateState((prev) => ({ ...prev, products: items }));
+        const hasVisible = items.some((p) => p.visible !== false);
+        this.productsStatus.set(hasVisible ? 'loaded' : 'empty');
+      },
+      error: (err) => {
+        this.updateState((prev) => ({ ...prev, products: [] }));
+        this.productsError.set(this.formatApiError(err, API_CONFIG.endpoints.products));
+        this.productsStatus.set('error');
+      },
+    });
+    void this.router.navigateByUrl('/shop');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  descendantCategoryIds(rootId: number): Set<number> {
+    const ids = new Set<number>();
+    const root = this.findCategoryNode(this.categoryTree(), rootId);
+    if (root) {
+      this.collectCategoryNodeIds(root, ids);
+      return ids;
+    }
+    // Fallback to flat categories list if tree is empty or node is missing
+    const active = this.categories().filter((c) => c.active !== false);
+    const byParent = new Map<number, number[]>();
+    for (const cat of active) {
+      if (cat.parentId != null && cat.parentId !== cat.id) {
+        const list = byParent.get(cat.parentId) ?? [];
+        list.push(cat.id);
+        byParent.set(cat.parentId, list);
+      }
+    }
+    const collectFlat = (id: number): void => {
+      if (ids.has(id)) return;
+      ids.add(id);
+      for (const childId of byParent.get(id) ?? []) {
+        collectFlat(childId);
+      }
+    };
+    collectFlat(rootId);
+    return ids;
+  }
+
+  private hasFlatChildren(parentId: number): boolean {
+    return this.categories().some(
+      (c) => c.active !== false && c.parentId === parentId && c.id !== parentId
+    );
+  }
+
+  private collectCategoryPath(
+    nodes: CategoryTreeNode[],
+    targetId: number,
+    out: CategoryTreeNode[]
+  ): boolean {
+    for (const node of nodes) {
+      out.push(node);
+      if (node.id === targetId) return true;
+      if (node.children.length > 0 && this.collectCategoryPath(node.children, targetId, out)) {
+        return true;
+      }
+      out.pop();
+    }
+    return false;
+  }
+
+  private findCategoryNode(nodes: CategoryTreeNode[], targetId: number): CategoryTreeNode | null {
+    for (const node of nodes) {
+      if (node.id === targetId) return node;
+      if (node.children.length > 0) {
+        const found = this.findCategoryNode(node.children, targetId);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  private collectCategoryNodeIds(node: CategoryTreeNode, out: Set<number>): void {
+    if (out.has(node.id)) return;
+    out.add(node.id);
+    for (const child of node.children) {
+      this.collectCategoryNodeIds(child, out);
+    }
   }
 
   openAuthModal(mode: AuthModalMode = 'login'): void {

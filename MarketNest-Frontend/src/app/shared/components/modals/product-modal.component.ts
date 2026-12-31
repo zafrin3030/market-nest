@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, effect, inject, signal } from '@angular/core';
 import { MarketStateService } from '../../../core/services/market-state.service';
 import { LangService } from '../../../core/services/lang.service';
 import { IconComponent } from '../icon/icon.component';
@@ -9,8 +9,8 @@ import { IconComponent } from '../icon/icon.component';
   imports: [IconComponent],
   template: `
     @if (stateSvc.detailProductNotFound()) {
-      <div class="fixed inset-0 z-50 bg-transparent flex items-center justify-center p-4" (click)="close()">
-        <div class="bg-white rounded-3xl max-w-md w-full p-8 text-center space-y-4 border border-hairline shadow-lg" (click)="$event.stopPropagation()">
+      <div class="fixed inset-0 z-50 bg-abyssal/60 backdrop-blur-sm flex items-center justify-center p-4" (click)="close()">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 text-center space-y-4 border border-hairline shadow-[0_24px_60px_rgba(0,0,0,0.28)]" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
           <div class="w-12 h-12 mx-auto rounded-full bg-warm-surface text-truffle-trouble flex items-center justify-center">
             <app-icon name="alert-circle" iconClass="w-6 h-6" />
           </div>
@@ -34,11 +34,11 @@ import { IconComponent } from '../icon/icon.component';
       @let lang = langSvc.lang();
 
       <div
-        class="fixed inset-0 z-50 bg-transparent flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-abyssal/60 backdrop-blur-sm flex items-center justify-center p-4"
         (click)="close()"
       >
         <div
-          class="bg-white rounded-3xl max-w-3xl w-full overflow-hidden border border-hairline shadow-[0_24px_60px_rgba(0,0,0,0.18)] grid grid-cols-1 md:grid-cols-2"
+          class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-hairline shadow-[0_24px_60px_rgba(0,0,0,0.28)] grid grid-cols-1 md:grid-cols-2"
           (click)="$event.stopPropagation()"
           role="dialog"
           aria-modal="true"
@@ -196,6 +196,13 @@ export class ProductModalComponent {
   addToCart(product: NonNullable<ReturnType<typeof this.stateSvc.detailProduct>>): void {
     this.stateSvc.addToCart(product, this.qty());
     this.close();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.stateSvc.detailProduct() || this.stateSvc.detailProductNotFound()) {
+      this.close();
+    }
   }
 
   close(): void {

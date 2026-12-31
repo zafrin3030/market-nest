@@ -80,6 +80,17 @@ export interface ProductCategoryDto {
 
 export type ProductCategory = ProductCategoryDto;
 
+/** Real backend recursive DTO for `/api/v1/product-categories/tree`. */
+export interface CategoryTreeNode {
+  id: number;
+  name: string;
+  slug: string;
+  parentId?: number | null;
+  sortOrder?: number | null;
+  active?: boolean | null;
+  children: CategoryTreeNode[];
+}
+
 /** Real backend DTO for `/api/v1/products`. */
 export interface ProductDto {
   id: number;

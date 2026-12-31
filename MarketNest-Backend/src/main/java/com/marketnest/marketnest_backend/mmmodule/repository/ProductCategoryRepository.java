@@ -56,4 +56,6 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
     Optional<ProductCategory> findBySlugAndActiveTrueAndDeletedAtIsNull(String slug);
 
     List<ProductCategory> findByParentIdAndActiveTrueAndDeletedAtIsNull(Long parentId);
+
+    List<ProductCategory> findByActiveTrueAndDeletedAtIsNullOrderBySortOrderAscNameAsc();
 }

@@ -148,12 +148,6 @@ const BUSINESS_CATEGORIES = [
 
               @if (!otpStep()) {
                 <form [formGroup]="regForm" (ngSubmit)="submitRegister()" class="space-y-3">
-                  <div class="p-3 rounded-xl bg-surface text-xs text-ink-muted flex items-start gap-2">
-                    <app-icon name="shield-check" iconClass="w-4 h-4 text-forest shrink-0 mt-0.5" />
-                    <span>
-                      {{ a.regNoticePrefix }} <strong>{{ a.regNoticeBold }}</strong> {{ a.regNoticeSuffix }}
-                    </span>
-                  </div>
                   <label class="block">
                     <span class="text-xs font-medium text-ink block mb-1">{{ a.fullName }}</span>
                     <input

@@ -1,5 +1,6 @@
 package com.marketnest.marketnest_backend.mmmodule.service;
 
+import com.marketnest.marketnest_backend.mmmodule.dto.CategoryTreeDto;
 import com.marketnest.marketnest_backend.mmmodule.dto.ProductCategoryDto;
 import com.marketnest.marketnest_backend.mmmodule.exception.DuplicateResourceException;
 import com.marketnest.marketnest_backend.mmmodule.exception.ResourceNotFoundException;
@@ -13,7 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -59,6 +65,53 @@ public class ProductCategoryService {
         ProductCategory entity = productCategoryRepository.findByIdAndActiveTrueAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProductCategory not found with id: " + id));
         return toDto(entity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryTreeDto> getTree() {
+        List<ProductCategory> categories = productCategoryRepository
+                .findByActiveTrueAndDeletedAtIsNullOrderBySortOrderAscNameAsc();
+
+        Map<Long, List<ProductCategory>> byParent = new HashMap<>();
+        for (ProductCategory category : categories) {
+            Long parentKey = category.getParent() != null ? category.getParent().getId() : 0L;
+            byParent.computeIfAbsent(parentKey, k -> new ArrayList<>()).add(category);
+        }
+
+        return buildChildren(0L, byParent, new HashSet<>());
+    }
+
+    private List<CategoryTreeDto> buildChildren(
+            Long parentId,
+            Map<Long, List<ProductCategory>> byParent,
+            Set<Long> visiting
+    ) {
+        List<ProductCategory> siblings = byParent.getOrDefault(parentId, Collections.emptyList());
+        List<CategoryTreeDto> nodes = new ArrayList<>(siblings.size());
+
+        for (ProductCategory category : siblings) {
+            Long categoryId = category.getId();
+            if (!visiting.add(categoryId)) {
+                continue;
+            }
+            try {
+                List<CategoryTreeDto> children = buildChildren(categoryId, byParent, visiting);
+                Long resolvedParentId = category.getParent() != null ? category.getParent().getId() : null;
+                nodes.add(new CategoryTreeDto(
+                        categoryId,
+                        category.getName(),
+                        category.getSlug(),
+                        resolvedParentId,
+                        category.getSortOrder(),
+                        category.getActive(),
+                        children
+                ));
+            } finally {
+                visiting.remove(categoryId);
+            }
+        }
+
+        return nodes;
     }
 
     @Transactional

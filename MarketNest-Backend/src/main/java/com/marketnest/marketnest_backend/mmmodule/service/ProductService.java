@@ -17,6 +17,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -43,12 +50,12 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public Page<ProductDto> fetchPage(int pageNum, int limit, String sortField) {
-        return fetchPage(pageNum, limit, sortField, null, null, null, null);
+        return fetchPage(pageNum, limit, sortField, null, null, null, null, null);
     }
 
     @Transactional(readOnly = true)
     public Page<ProductDto> fetchPage(int pageNum, int limit, String sortField, String search, String category) {
-        return fetchPage(pageNum, limit, sortField, search, category, null, null);
+        return fetchPage(pageNum, limit, sortField, search, category, null, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -61,6 +68,20 @@ public class ProductService {
             Long businessId,
             Boolean visible
     ) {
+        return fetchPage(pageNum, limit, sortField, search, category, null, businessId, visible);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductDto> fetchPage(
+            int pageNum,
+            int limit,
+            String sortField,
+            String search,
+            String category,
+            Long categoryId,
+            Long businessId,
+            Boolean visible
+    ) {
         int safePage = Math.max(pageNum, 0);
         int safeLimit = limit < 1 ? 10 : Math.min(limit, 100);
         String trimmedSortField = (sortField == null) ? "" : sortField.trim();
@@ -70,10 +91,40 @@ public class ProductService {
         String normalizedSearch = normalize(search);
         String normalizedCategory = normalize(category);
 
+        Collection<Long> categoryIds = Collections.emptyList();
+        boolean hasCategoryIds = false;
+        if (categoryId != null) {
+            List<ProductCategory> categories = productCategoryRepository
+                    .findByActiveTrueAndDeletedAtIsNullOrderBySortOrderAscNameAsc();
+            Map<Long, List<ProductCategory>> byParent = new HashMap<>();
+            for (ProductCategory cat : categories) {
+                Long parentKey = cat.getParent() != null ? cat.getParent().getId() : 0L;
+                byParent.computeIfAbsent(parentKey, k -> new ArrayList<>()).add(cat);
+            }
+            Set<Long> collectedIds = new HashSet<>();
+            collectDescendantIds(categoryId, byParent, collectedIds);
+            categoryIds = collectedIds;
+            hasCategoryIds = true;
+        }
+
         Page<Product> productPage = productRepository.searchProducts(
-                normalizedSearch, normalizedCategory, businessId, visible, pageable
+                normalizedSearch, normalizedCategory, categoryIds, hasCategoryIds, businessId, visible, pageable
         );
         return productPage.map(this::toDto);
+    }
+
+    private void collectDescendantIds(
+            Long id,
+            Map<Long, List<ProductCategory>> byParent,
+            Set<Long> out
+    ) {
+        if (!out.add(id)) {
+            return;
+        }
+        List<ProductCategory> children = byParent.getOrDefault(id, Collections.emptyList());
+        for (ProductCategory child : children) {
+            collectDescendantIds(child.getId(), byParent, out);
+        }
     }
 
     @Transactional(readOnly = true)
